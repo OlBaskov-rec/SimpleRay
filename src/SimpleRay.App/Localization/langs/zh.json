@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7（较新、需单独安装）：与 Windows PowerShell 相同，但是不同的程序文件。",
   "util.msedge": "Microsoft Edge 浏览器：例如让它走 VPN，而主浏览器直连，或者反过来。",
   "util.onedrive": "OneDrive 文件同步：设为直连，避免大文件上传消耗 VPN 流量。",
-  "util.winstore.app": "Microsoft Store：应用下载和更新。"
+  "util.winstore.app": "Microsoft Store：应用下载和更新。",
+  "nav.servers": "服务器",
+  "nav.stats": "使用统计",
+  "nav.logs": "日志",
+  "nav.settings": "设置",
+  "stats.session": "连接时长",
+  "stats.received": "本次接收",
+  "stats.sent": "本次发送",
+  "stats.notReported": "服务商尚未提供用量",
+  "stats.noSubscriptions": "暂无订阅",
+  "servers.empty": "此列表中暂无服务器。"
 }

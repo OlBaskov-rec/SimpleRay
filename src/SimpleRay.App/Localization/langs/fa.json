@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7 (نسخهٔ جدیدتر که جدا نصب می‌شود): مثل Windows PowerShell، اما فایل برنامهٔ دیگر.",
   "util.msedge": "مرورگر Microsoft Edge: مثلاً از طریق VPN در حالی که مرورگر اصلی مستقیم می‌رود، یا برعکس.",
   "util.onedrive": "همگام‌سازی فایل OneDrive: مستقیم بفرستید تا بارگذاری‌های بزرگ ترافیک VPN را مصرف نکنند.",
-  "util.winstore.app": "Microsoft Store: دانلود و به‌روزرسانی برنامه‌ها."
+  "util.winstore.app": "Microsoft Store: دانلود و به‌روزرسانی برنامه‌ها.",
+  "nav.servers": "سرورها",
+  "nav.stats": "آمار مصرف",
+  "nav.logs": "گزارش‌ها",
+  "nav.settings": "تنظیمات",
+  "stats.session": "مدت اتصال",
+  "stats.received": "دریافت در این نشست",
+  "stats.sent": "ارسال در این نشست",
+  "stats.notReported": "ارائه‌دهنده میزان مصرف را اعلام نکرده است",
+  "stats.noSubscriptions": "هنوز اشتراکی وجود ندارد",
+  "servers.empty": "هنوز سروری در این فهرست نیست."
 }

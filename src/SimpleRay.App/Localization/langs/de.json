@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7 (die neuere, separat installierte): wie Windows PowerShell, aber eine andere Programmdatei.",
   "util.msedge": "Browser Microsoft Edge: etwa über VPN, während Ihr Hauptbrowser direkt geht, oder umgekehrt.",
   "util.onedrive": "OneDrive-Dateisynchronisierung: direkt schicken, damit große Uploads kein VPN-Volumen verbrauchen.",
-  "util.winstore.app": "Microsoft Store: App-Downloads und -Updates."
+  "util.winstore.app": "Microsoft Store: App-Downloads und -Updates.",
+  "nav.servers": "Server",
+  "nav.stats": "Nutzung",
+  "nav.logs": "Protokoll",
+  "nav.settings": "Einstellungen",
+  "stats.session": "Verbindungsdauer",
+  "stats.received": "In dieser Sitzung empfangen",
+  "stats.sent": "In dieser Sitzung gesendet",
+  "stats.notReported": "Der Anbieter meldet keinen Verbrauch",
+  "stats.noSubscriptions": "Noch keine Abonnements",
+  "servers.empty": "Diese Liste enthält noch keine Server."
 }

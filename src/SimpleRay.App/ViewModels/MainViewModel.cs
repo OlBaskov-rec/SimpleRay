@@ -32,6 +32,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly List<SubscriptionEntry> _subscriptions;
     private readonly DispatcherTimer _subscriptionTimer;
     private readonly DispatcherTimer _updateTimer;
+    private readonly DispatcherTimer _sessionTimer;
+    public ConnectionSession Session { get; } = new();
     private bool _subscriptionsBusy;
     private readonly ConnectionController _connection;
     private readonly RoutingSettings _routing;
@@ -122,12 +124,17 @@ public sealed class MainViewModel : ObservableObject
         CheckDnsCommand = new RelayCommand(CheckDnsAsync);
         RefreshSubscriptionsCommand = new RelayCommand(RefreshSubscriptionsAsync,
             () => _subscriptions.Count > 0);
-        ToggleSubscriptionsPanelCommand = new RelayCommand(() => IsSubscriptionsPanelOpen = !IsSubscriptionsPanelOpen);
+        _sessionTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = TimeSpan.FromSeconds(1),
+        };
+        _sessionTimer.Tick += (_, _) => Session.Refresh();
 
         ServersView = new ListCollectionView(Profiles)
         {
             Filter = o => SelectedSource is not { } source || (o is ProfileConfig p && source.Matches(p)),
         };
+        ServersView.GroupDescriptions.Add(new SubscriptionGroupDescription(this));
         RebuildSources();
         OpenSupportCommand = new RelayCommand(() => UrlLauncher.TryOpen(SubscriptionSupportUrl));
         OpenWebPageCommand = new RelayCommand(() => UrlLauncher.TryOpen(SubscriptionWebPageUrl));
@@ -190,6 +197,9 @@ public sealed class MainViewModel : ObservableObject
     private void OnCultureChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(ConnectButtonText));
+        OnPropertyChanged(nameof(SessionHeading));
+        OnPropertyChanged(nameof(HasSessionNotice));
+        RebuildSources();
         foreach (var mode in Modes)
             mode.RefreshLabel();
         OnPropertyChanged(nameof(GroupHint));
@@ -262,16 +272,29 @@ public sealed class MainViewModel : ObservableObject
         private set
         {
             if (SetField(ref _isConnected, value))
+            {
                 OnPropertyChanged(nameof(ConnectButtonText));
+                OnPropertyChanged(nameof(SessionHeading));
+                OnPropertyChanged(nameof(HasSessionNotice));
+            }
         }
     }
+
+    public string SessionHeading => IsConnected ? L.Format("status.connectedTo", _activeLabel) : StatusText;
+    public bool HasSessionNotice => IsConnected && StatusText != SessionHeading;
 
     public string ConnectButtonText => IsConnected ? L["connect.disconnect"] : L["connect.connect"];
 
     public string StatusText
     {
         get => _statusText;
-        private set { if (SetField(ref _statusText, value)) OnPropertyChanged(nameof(TrayToolTip)); }
+        private set
+        {
+            if (!SetField(ref _statusText, value)) return;
+            OnPropertyChanged(nameof(TrayToolTip));
+            OnPropertyChanged(nameof(SessionHeading));
+            OnPropertyChanged(nameof(HasSessionNotice));
+        }
     }
 
     public string Log
@@ -304,7 +327,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand CheckDnsCommand { get; }
     public RelayCommand ImportManualCommand { get; }
     public RelayCommand RefreshSubscriptionsCommand { get; }
-    public RelayCommand ToggleSubscriptionsPanelCommand { get; }
 
     // --- Subscriptions panel and the server list it filters --------------------------
 
@@ -325,40 +347,45 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!SetField(ref _selectedSource, value) || _rebuildingSources)
                 return;
+            if (value is not null) value.IsExpanded = true;
             ApplySourceFilter();
         }
     }
 
-    /// <summary>"Servers — &lt;source&gt; (n)" above the server list.</summary>
-    public string ServersHeader =>
-        L.Format("servers.header", SelectedSource?.Title ?? L["sources.all"], ServersView.Cast<object>().Count());
+    public IEnumerable<ServerSource> SubscriptionUsage => Sources.Where(s => s.Entry is not null);
 
-    public bool IsSubscriptionsPanelOpen
+    // Keep expansion separate from transient group containers, which WPF rebuilds on refresh.
+    private Dictionary<string, ServerSource> _groupSources = new(StringComparer.Ordinal);
+
+    private sealed class SubscriptionGroupDescription(MainViewModel owner) : GroupDescription
     {
-        get => _routing.SubscriptionsPanelOpen;
-        set
+        public override object GroupNameFromItem(object item, int level, System.Globalization.CultureInfo culture)
         {
-            if (_routing.SubscriptionsPanelOpen == value) return;
-            _routing.SubscriptionsPanelOpen = value;
-            SaveRouting();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(SubscriptionsToggleArrow));
+            var url = ((ProfileConfig)item).Subscription ?? "";
+            if (owner._groupSources.TryGetValue(url, out var source)) return source;
+            // Grouping can run before CollectionChanged rebuilds the subscription rows.
+            var entry = new SubscriptionEntry { Url = url };
+            var fallback = url.Length == 0 ? new ServerSource(ServerSourceKind.Manual, L["sources.manual"], "")
+                : new ServerSource(ServerSourceKind.Subscription, entry.DisplayName, "", entry);
+            owner._groupSources.Add(url, fallback);
+            fallback.IsExpanded = true;
+            return fallback;
         }
     }
 
-    /// <summary>Arrow on the panel's toggle, pointing where the panel will move (◀ collapse, ▶ expand).</summary>
-    public string SubscriptionsToggleArrow => IsSubscriptionsPanelOpen ? "◀" : "▶";
-
     /// <summary>The window tells which list was clicked last, so Rename/Remove act on that one.</summary>
-    public void SetActiveList(bool sources)
+    private ServerSource? _focusedGroup;
+
+    public void SetActiveList(bool sources, ServerSource? group = null)
     {
+        _focusedGroup = group;
         _sourcesListActive = sources;
         RenameCommand.RaiseCanExecuteChanged();
         RemoveCommand.RaiseCanExecuteChanged();
     }
 
     private SubscriptionEntry? ActiveSubscription =>
-        _sourcesListActive && SelectedSource is { Kind: ServerSourceKind.Subscription, Entry: { } e } ? e : null;
+        _sourcesListActive && (_focusedGroup ?? SelectedSource)?.Entry is { } e && _subscriptions.Contains(e) ? e : null;
 
     private bool CanRenameOrRemove() =>
         _sourcesListActive ? ActiveSubscription is not null : SelectedProfile is not null;
@@ -368,8 +395,7 @@ public sealed class MainViewModel : ObservableObject
         ServersView.Refresh();
         // Keep the selection on a visible server, so what you see is what Connect uses.
         if (SelectedProfile is null || !ServersView.Contains(SelectedProfile))
-            SelectedProfile = ServersView.Cast<ProfileConfig>().FirstOrDefault() ?? SelectedProfile;
-        OnPropertyChanged(nameof(ServersHeader));
+            SelectedProfile = ServersView.Cast<ProfileConfig>().FirstOrDefault();
         RenameCommand.RaiseCanExecuteChanged();
         RemoveCommand.RaiseCanExecuteChanged();
     }
@@ -381,9 +407,29 @@ public sealed class MainViewModel : ObservableObject
         _rebuildingSources = true;
         try
         {
+            var rows = ServerSource.Build(_subscriptions, Profiles);
+            var groups = new Dictionary<string, ServerSource>(StringComparer.Ordinal);
+            foreach (var row in rows.Where(row => row.Kind != ServerSourceKind.All))
+            {
+                var url = row.Entry?.Url ?? "";
+                row.IsExpanded = _groupSources.TryGetValue(url, out var old) ? old.IsExpanded
+                    : row.Kind == ServerSourceKind.Manual || (SelectedProfile is { } profile && row.Matches(profile));
+                groups.Add(url, row);
+            }
+            // Older stores can retain profiles after their subscription metadata was lost.
+            foreach (var url in Profiles.Select(p => p.Subscription).OfType<string>().Distinct())
+            {
+                if (groups.ContainsKey(url)) continue;
+                var entry = new SubscriptionEntry { Url = url };
+                groups[url] = new ServerSource(ServerSourceKind.Subscription, entry.DisplayName, "", entry)
+                    { IsExpanded = !_groupSources.TryGetValue(url, out var old) || old.IsExpanded };
+            }
+            _groupSources = groups;
+            if (_focusedGroup is { } focused)
+                _focusedGroup = groups.GetValueOrDefault(focused.Entry?.Url ?? "");
             Sources.Clear();
-            foreach (var s in ServerSource.Build(_subscriptions, Profiles))
-                Sources.Add(s);
+            foreach (var row in rows)
+                Sources.Add(row);
             SelectedSource = Sources.FirstOrDefault(s => s.Key == key) ?? Sources.FirstOrDefault();
         }
         finally
@@ -391,16 +437,18 @@ public sealed class MainViewModel : ObservableObject
             _rebuildingSources = false;
         }
         ServersView.Refresh();
-        OnPropertyChanged(nameof(ServersHeader));
+        OnPropertyChanged(nameof(SubscriptionUsage));
         RenameCommand.RaiseCanExecuteChanged();
         RemoveCommand.RaiseCanExecuteChanged();
     }
 
     private void ShowSubscription(string url)
     {
-        IsSubscriptionsPanelOpen = true;
         if (Sources.FirstOrDefault(s => s.Entry?.Url == url) is { } source)
+        {
+            source.IsExpanded = true;
             SelectedSource = source;
+        }
     }
 
     /// <summary>
@@ -470,7 +518,7 @@ public sealed class MainViewModel : ObservableObject
             StatusText = L["sub.none"];
             return;
         }
-        var entries = SelectedSource is { Kind: ServerSourceKind.Subscription, Entry: { } e }
+        var entries = (_focusedGroup ?? SelectedSource) is { Kind: ServerSourceKind.Subscription, Entry: { } e } && _subscriptions.Contains(e)
             ? new List<SubscriptionEntry> { e }
             : _subscriptions.ToList();
         await RunSubscriptionUpdateAsync(entries.Select(s => (s.Url, s.UserAgent)).ToList(), quiet: false);
@@ -1390,7 +1438,22 @@ public sealed class MainViewModel : ObservableObject
     private void OnEngineStateChanged(object? sender, EngineState state) =>
         _dispatcher.BeginInvoke(() =>
         {
-            IsConnected = state == EngineState.Running;
+            if (_shutDown) return;
+            bool running = state == EngineState.Running;
+            if (running != IsConnected)
+            {
+                if (running)
+                {
+                    Session.Start();
+                    _sessionTimer.Start();
+                }
+                else
+                {
+                    _sessionTimer.Stop();
+                    Session.Stop();
+                }
+            }
+            IsConnected = running;
             StatusText = state switch
             {
                 EngineState.Running => L.Format("status.connectedTo", _activeLabel),
@@ -1484,6 +1547,8 @@ public sealed class MainViewModel : ObservableObject
         _shutDown = true;
         _subscriptionTimer.Stop();
         _updateTimer.Stop();
+        _sessionTimer.Stop();
+        Session.Stop();
         L.CultureChanged -= OnCultureChanged;
         _connection.StateChanged -= OnEngineStateChanged;
         _connection.LogReceived -= OnEngineLog;

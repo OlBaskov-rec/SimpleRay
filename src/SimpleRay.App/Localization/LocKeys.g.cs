@@ -466,4 +466,24 @@ public static class LocKeys
     public const string UtilOnedrive = "util.onedrive";
     /// <summary>util.winstore.app</summary>
     public const string UtilWinstoreApp = "util.winstore.app";
+    /// <summary>nav.servers</summary>
+    public const string NavServers = "nav.servers";
+    /// <summary>nav.stats</summary>
+    public const string NavStats = "nav.stats";
+    /// <summary>nav.logs</summary>
+    public const string NavLogs = "nav.logs";
+    /// <summary>nav.settings</summary>
+    public const string NavSettings = "nav.settings";
+    /// <summary>stats.session</summary>
+    public const string StatsSession = "stats.session";
+    /// <summary>stats.received</summary>
+    public const string StatsReceived = "stats.received";
+    /// <summary>stats.sent</summary>
+    public const string StatsSent = "stats.sent";
+    /// <summary>stats.notReported</summary>
+    public const string StatsNotReported = "stats.notReported";
+    /// <summary>stats.noSubscriptions</summary>
+    public const string StatsNoSubscriptions = "stats.noSubscriptions";
+    /// <summary>servers.empty</summary>
+    public const string ServersEmpty = "servers.empty";
 }

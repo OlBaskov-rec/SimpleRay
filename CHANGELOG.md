@@ -3,6 +3,16 @@
 Notable changes to SimpleRay, newest first. Each entry is written in English first,
 then in Russian. `scripts/build-local.ps1` copies this file into `build/` and `releases/`.
 
+## 0.4.1 — 2026-12-08
+
+### English
+- Switch the main panel between servers, usage and logs. Expand servers by subscription and use the gear to show or hide routing settings.
+- The rounded connection button aligns with the top of the panel. View session duration, traffic through the tunnel interface and usage reported by subscription providers.
+
+### Русский
+- Над списком серверов появились переключатели серверов, статистики и логов. Серверы раскрываются внутри подписок. Шестерёнка показывает и скрывает настройки справа.
+- Скруглённая кнопка подключения выровнена по верхнему краю панели. Доступны длительность подключения, трафик через интерфейс туннеля за сеанс и расход по данным провайдера.
+
 ## 0.4.0 — 2026-12-07
 
 ### English

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Data;
 using System.Windows.Navigation;
 using SimpleRay.App.Infrastructure;
 using SimpleRay.App.Localization;
@@ -70,8 +71,13 @@ public partial class MainWindow : Window
     private void Sources_GotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) =>
         _viewModel.SetActiveList(sources: true);
 
-    private void Servers_GotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) =>
-        _viewModel.SetActiveList(sources: false);
+    private void Servers_GotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if ((e.NewFocus as FrameworkElement)?.DataContext is CollectionViewGroup { Name: ServerSource group })
+            _viewModel.SetActiveList(sources: true, group);
+        else
+            _viewModel.SetActiveList(sources: false);
+    }
 
     // The close button hides to the tray instead of quitting (quit via the tray menu). The first
     // time, a balloon from the tray icon shows where the app went.

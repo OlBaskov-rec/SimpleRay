@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7 (daha yeni, ayrıca kurulan): Windows PowerShell ile aynı, farklı bir program dosyası.",
   "util.msedge": "Microsoft Edge tarayıcısı: örneğin ana tarayıcınız doğrudan giderken VPN üzerinden, ya da tersi.",
   "util.onedrive": "OneDrive dosya eşitleme: büyük yüklemeler VPN trafiğini harcamasın diye doğrudan gönderin.",
-  "util.winstore.app": "Microsoft Store: uygulama indirmeleri ve güncellemeleri."
+  "util.winstore.app": "Microsoft Store: uygulama indirmeleri ve güncellemeleri.",
+  "nav.servers": "Sunucular",
+  "nav.stats": "Kullanım",
+  "nav.logs": "Günlükler",
+  "nav.settings": "Ayarlar",
+  "stats.session": "Bağlantı süresi",
+  "stats.received": "Oturumda alınan",
+  "stats.sent": "Oturumda gönderilen",
+  "stats.notReported": "Sağlayıcı kullanım bilgisi bildirmedi",
+  "stats.noSubscriptions": "Henüz abonelik yok",
+  "servers.empty": "Bu listede henüz sunucu yok."
 }

@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7 (новий, встановлюється окремо): те саме, що Windows PowerShell, але інший файл програми.",
   "util.msedge": "Браузер Microsoft Edge: наприклад, через VPN, поки основний браузер іде напряму, або навпаки.",
   "util.onedrive": "Синхронізація файлів OneDrive: спрямуйте напряму, щоб великі завантаження не витрачали трафік VPN.",
-  "util.winstore.app": "Microsoft Store: завантаження й оновлення застосунків."
+  "util.winstore.app": "Microsoft Store: завантаження й оновлення застосунків.",
+  "nav.servers": "Сервери",
+  "nav.stats": "Статистика",
+  "nav.logs": "Журнал",
+  "nav.settings": "Налаштування",
+  "stats.session": "Тривалість з’єднання",
+  "stats.received": "Отримано за сеанс",
+  "stats.sent": "Надіслано за сеанс",
+  "stats.notReported": "Провайдер не повідомив обсяг трафіку",
+  "stats.noSubscriptions": "Підписок поки немає",
+  "servers.empty": "У цьому списку поки немає серверів."
 }

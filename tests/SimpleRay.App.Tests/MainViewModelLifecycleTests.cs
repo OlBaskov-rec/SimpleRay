@@ -38,8 +38,13 @@ public sealed class MainViewModelLifecycleTests : IDisposable
 
     private sealed class IdleEngine : IVpnEngine
     {
-        public EngineState State => EngineState.Stopped;
-        public event EventHandler<EngineState>? StateChanged { add { } remove { } }
+        public EngineState State { get; private set; } = EngineState.Stopped;
+        public event EventHandler<EngineState>? StateChanged;
+        public void Report(EngineState state)
+        {
+            State = state;
+            StateChanged?.Invoke(this, state);
+        }
         public event EventHandler<string>? LogReceived { add { } remove { } }
         public Task StartAsync(string configJson, CancellationToken ct = default) => Task.CompletedTask;
         public Task StopAsync() => Task.CompletedTask;
@@ -53,14 +58,14 @@ public sealed class MainViewModelLifecycleTests : IDisposable
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "The engine and kill-switch are owned by the ConnectionController; ShutdownAsync disposes them.")]
-    private MainViewModelDependencies Deps() => new()
+    private MainViewModelDependencies Deps(IdleEngine? engine = null) => new()
     {
         Profiles = new ProfileStore(Path.Combine(_dir, "profiles.json")),
         Settings = new SettingsStore(Path.Combine(_dir, "settings.json")),
         Subscriptions = new SubscriptionStore(Path.Combine(_dir, "subscriptions.json")),
         Updates = new UpdateService(),
         SubscriptionService = new SubscriptionService(),
-        Connection = new ConnectionController(new IdleEngine(), new NoOpKillSwitch()),
+        Connection = new ConnectionController(engine ?? new IdleEngine(), new NoOpKillSwitch()),
         Dialogs = new NoDialogs(),
         Dispatcher = Dispatcher.CurrentDispatcher,
         Import = new ImportCoordinator(),
@@ -110,6 +115,41 @@ public sealed class MainViewModelLifecycleTests : IDisposable
             vm.Start();
             Assert.False(vm.SubscriptionTimerRunning);
             Assert.False(vm.UpdateTimerRunning);
+        });
+    }
+
+    [Fact]
+    public void ConnectionClock_FollowsRunningAndResetsAfterFault()
+    {
+        WindowXaml.RunOnSta(() =>
+        {
+            var engine = new IdleEngine();
+            var vm = new MainViewModel(Deps(engine));
+            void State(EngineState state)
+            {
+                engine.Report(state);
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            }
+
+            try
+            {
+                State(EngineState.Starting);
+                Assert.False(vm.IsConnected);
+                State(EngineState.Running);
+                Assert.True(vm.IsConnected);
+                Assert.True(SpinWait.SpinUntil(() => vm.Session.Duration != "00:00:00", TimeSpan.FromSeconds(4)));
+                State(EngineState.Running);
+                Assert.NotEqual("00:00:00", vm.Session.Duration);
+                State(EngineState.Faulted);
+                Assert.False(vm.IsConnected);
+                Assert.Equal("00:00:00", vm.Session.Duration);
+                Assert.Equal("—", vm.Session.Received);
+                State(EngineState.Running);
+                Assert.True(vm.IsConnected);
+                State(EngineState.Stopped);
+                Assert.Equal("00:00:00", vm.Session.Duration);
+            }
+            finally { ShutdownLikeMainWindow(vm); }
         });
     }
 

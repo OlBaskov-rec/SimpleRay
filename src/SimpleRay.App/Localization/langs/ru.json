@@ -245,5 +245,15 @@
   "util.pwsh": "PowerShell 7 (новый, ставится отдельно): то же, что Windows PowerShell, но другой файл программы.",
   "util.msedge": "Браузер Microsoft Edge: например, через VPN, пока основной браузер идёт напрямую, или наоборот.",
   "util.onedrive": "Синхронизация файлов OneDrive: направьте напрямую, чтобы большие загрузки не тратили трафик VPN.",
-  "util.winstore.app": "Microsoft Store: загрузка и обновление приложений."
+  "util.winstore.app": "Microsoft Store: загрузка и обновление приложений.",
+  "nav.servers": "Серверы",
+  "nav.stats": "Статистика",
+  "nav.logs": "Логи",
+  "nav.settings": "Настройки",
+  "stats.session": "Время подключения",
+  "stats.received": "Получено за сеанс",
+  "stats.sent": "Отправлено за сеанс",
+  "stats.notReported": "Провайдер не сообщил расход трафика",
+  "stats.noSubscriptions": "Подписок пока нет",
+  "servers.empty": "В этом списке пока нет серверов."
 }

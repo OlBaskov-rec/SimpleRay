@@ -10,7 +10,7 @@
         StateChanged="Window_StateChanged"
         Closing="Window_Closing"
         FlowDirection="{Binding FlowDirection, Source={x:Static loc:LocalizationManager.Instance}}"
-        FontFamily="Segoe UI" FontSize="13">
+        FontFamily="Segoe UI" FontSize="13" Background="#F3F6F8" UseLayoutRounding="True">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <!-- Icon glyph in front of a button label (Segoe MDL2 Assets ships with Windows 10/11). -->
@@ -20,22 +20,192 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,6,0" />
         </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#F6F9FA" />
+            <Setter Property="Foreground" Value="#203E4D" />
+            <Setter Property="BorderBrush" Value="#BFCDD4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" CornerRadius="6" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#52849A" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="#D4E5EB" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#697A84" />
+                                <Setter TargetName="Frame" Property="Background" Value="#F4F5F6" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#15516B" />
+                                <Setter TargetName="Frame" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Surface" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#CCD8DE" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+        <Style x:Key="PanelTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#193747" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="NavigationButton" TargetType="ToggleButton">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#334F60" />
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Tile" CornerRadius="8" BorderThickness="1" BorderBrush="#BCCDD5"
+                                Background="{TemplateBinding Background}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="#E3EEF2" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="#15516B" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Tile" Property="BorderThickness" Value="3" />
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="#4389B5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PowerButton" TargetType="Button">
+            <Setter Property="Background" Value="#15516B" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinHeight" Value="52" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Pill" CornerRadius="26" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding Background}" BorderThickness="2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Pill" Property="Opacity" Value=".90" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Pill" Property="Opacity" Value=".78" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="Black" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Pill" Property="Background" Value="#536977" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                    <Setter Property="Background" Value="#256756" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <ControlTemplate x:Key="ServerGroupTemplate" TargetType="Expander">
+            <StackPanel>
+                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding Name.Title}"
+                              HorizontalContentAlignment="Stretch">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="HeaderRow" Background="#EAF1F4" CornerRadius="6" Padding="10,7" BorderThickness="1" BorderBrush="#EAF1F4">
+                                <DockPanel>
+                                    <Path x:Name="Arrow" Data="M 1,1 L 5,5 L 1,9" Stroke="#36566A" StrokeThickness="1.8"
+                                          DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding ItemCount}" Foreground="#496476" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Name.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Arrow" Property="Data" Value="M 1,2 L 5,6 L 9,2" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="HeaderRow" Property="Background" Value="#DCE9EE" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="HeaderRow" Property="BorderBrush" Value="#15516B" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <ContentPresenter x:Name="GroupBody" Visibility="Collapsed" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsExpanded" Value="True">
+                    <Setter TargetName="GroupBody" Property="Visibility" Value="Visible" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
     </Window.Resources>
-    <Grid Margin="12" FlowDirection="LeftToRight">
+    <Grid Margin="16" FlowDirection="LeftToRight">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />  <!-- lists + their buttons -->
-            <ColumnDefinition Width="*" />     <!-- connection / routing -->
+            <ColumnDefinition Width="6*" />
+            <ColumnDefinition Width="5*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Reserved space on the left for a future Windows startup checkbox. -->
-        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal"
+        <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <RadioButton x:Name="ServersTab" GroupName="Workspace" IsChecked="True" Style="{StaticResource NavigationButton}"
+                         ToolTip="{loc:Loc nav.servers}" AutomationProperties.Name="{loc:Loc nav.servers}">
+                <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.7" StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                      Data="M 2,12 A 10,10 0 1 0 22,12 A 10,10 0 1 0 2,12 M 2,12 H 22 M 12,2 C 6,7 6,17 12,22 C 18,17 18,7 12,2" />
+            </RadioButton>
+            <RadioButton x:Name="StatsTab" GroupName="Workspace" Style="{StaticResource NavigationButton}"
+                         ToolTip="{loc:Loc nav.stats}" AutomationProperties.Name="{loc:Loc nav.stats}">
+                <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.7" StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                      Data="M 3,3 V 21 H 22 M 8,17 V 12 M 13,17 V 6 M 18,17 V 9" />
+            </RadioButton>
+            <RadioButton x:Name="LogsTab" GroupName="Workspace" Style="{StaticResource NavigationButton}"
+                         ToolTip="{loc:Loc nav.logs}" AutomationProperties.Name="{loc:Loc nav.logs}">
+                <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="1.7" StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                      Data="M 4,3 H 20 V 21 H 4 Z M 8,8 H 16 M 8,12 H 16 M 8,16 H 14" />
+            </RadioButton>
+            <ToggleButton x:Name="SettingsToggle" Margin="10,0,0,0" Style="{StaticResource NavigationButton}"
+                         FontFamily="Segoe MDL2 Assets" FontSize="17" Content="&#xE713;" ToolTip="{loc:Loc nav.settings}" AutomationProperties.Name="{loc:Loc nav.settings}" />
+        </StackPanel>
+        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,0,0,8" FlowDirection="LeftToRight">
-            <Border Width="180" />
             <Button x:Name="LanguageButton" Content="{Binding LanguageShort}" Width="40"
                     Padding="6,4" Margin="0,0,6,0" FontWeight="Bold" Click="Language_Click"
                     ToolTip="{loc:Loc footer.language}" AutomationProperties.Name="{loc:Loc footer.language}">
@@ -156,382 +326,424 @@
             </tb:TaskbarIcon.ContextMenu>
         </tb:TaskbarIcon>
 
-        <!-- Left side: the lists on top, their buttons below; the lists alone set the width. -->
-        <DockPanel Grid.Row="1" Grid.RowSpan="2" Grid.Column="0"
-                   FlowDirection="{Binding FlowDirection, Source={x:Static loc:LocalizationManager.Instance}}">
-                <!-- Button groups under the lists, one group per row:
-                     add · actions on names (subscription or server) · tools.
-                     Docked, not spanning grid columns: a span over Auto columns would let the button row
-                     stretch the fixed-width server column. -->
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                    <!-- Add: one menu for every source; each one sorts out servers vs subscriptions itself. -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="2" SnapsToDevicePixels="True">
-                            <Menu Background="Transparent">
-                                <MenuItem Header="{loc:Loc import.add}" Padding="10,4" ToolTip="{loc:Loc tip.subscriptionAdd}">
-                                    <MenuItem Header="{loc:Loc import.clipboard}" Command="{Binding ImportClipboardCommand}"
-                                              ToolTip="{loc:Loc tip.importClipboard}" />
-                                    <MenuItem Header="{loc:Loc import.file}" Command="{Binding ImportFileCommand}"
-                                              ToolTip="{loc:Loc tip.importFile}" />
-                                    <Separator />
-                                    <MenuItem Header="{loc:Loc import.qrFile}" Command="{Binding ImportQrFileCommand}"
-                                              ToolTip="{loc:Loc tip.qrFile}" />
-                                    <MenuItem Header="{loc:Loc import.qrClipboard}" Command="{Binding ImportQrClipboardCommand}"
-                                              ToolTip="{loc:Loc tip.qrClipboard}" />
-                                    <MenuItem Header="{loc:Loc import.qrWebcam}" Command="{Binding ImportQrWebcamCommand}"
-                                              ToolTip="{loc:Loc tip.qrWebcam}" />
-                                    <Separator />
-                                    <MenuItem Header="{loc:Loc import.manual}" Command="{Binding ImportManualCommand}"
-                                              ToolTip="{loc:Loc tip.importManual}" />
-                                </MenuItem>
-                            </Menu>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- Names: act on whichever list was clicked last (a subscription or a server) -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <Button Content="{loc:Loc profile.rename}" Command="{Binding RenameCommand}"
-                                Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.renameAny}" />
-                        <Button Content="{loc:Loc profile.remove}" Command="{Binding RemoveCommand}"
-                                Padding="10,4" ToolTip="{loc:Loc tip.removeAny}" />
-                    </StackPanel>
-
-                    <!-- Tools -->
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="{loc:Loc profile.ping}" Command="{Binding PingCommand}"
-                                Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.ping}">
-                        </Button>
-                        <Button Content="{loc:Loc profile.pingProxy}" Command="{Binding PingProxyCommand}"
-                                Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.pingProxy}">
-                        </Button>
-                        <Button Content="{loc:Loc profile.speedTest}" Command="{Binding SpeedTestCommand}"
-                                Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.speedTest}">
-                        </Button>
-                        <Button Content="{loc:Loc subscription.refresh}" Command="{Binding RefreshSubscriptionsCommand}"
-                                Padding="10,4" Margin="6,0,0,0" ToolTip="{loc:Loc tip.refreshSelected}" />
-                    </StackPanel>
-                </StackPanel>
+        <Border x:Name="WorkspacePanel" Grid.Row="1" Grid.Column="0" Style="{StaticResource Surface}"
+                FlowDirection="{Binding FlowDirection, Source={x:Static loc:LocalizationManager.Instance}}">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />  <!-- subscriptions panel (collapsible) -->
-                    <ColumnDefinition Width="Auto" />  <!-- its vertical toggle -->
-                    <ColumnDefinition Width="300" />   <!-- servers -->
-                </Grid.ColumnDefinitions>
-                <!-- Subscriptions panel: "All servers", "Added manually", each subscription. Picking a row
-                     filters the server list. Collapsible via the vertical toggle next to it. -->
-                <DockPanel Grid.Column="0" Width="230"
-                           Visibility="{Binding IsSubscriptionsPanelOpen, Converter={StaticResource BoolToVis}}">
-                    <TextBlock DockPanel.Dock="Top" Text="{loc:Loc subs.title}" FontWeight="SemiBold" Margin="2,0,0,4" />
-                    <ListBox ItemsSource="{Binding Sources}"
-                             SelectedItem="{Binding SelectedSource, Mode=TwoWay}"
-                             GotKeyboardFocus="Sources_GotKeyboardFocus"
-                             HorizontalContentAlignment="Stretch"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="2,3,8,3"> <!-- right margin: clear of the scrollbar -->
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Details}" Foreground="Gray" FontSize="11" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
+                <DockPanel Visibility="{Binding IsChecked, ElementName=ServersTab, Converter={StaticResource BoolToVis}}">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PanelTitle}" Text="{loc:Loc nav.servers}" />
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="{loc:Loc subs.title}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="SourcePicker" ItemsSource="{Binding Sources}" DisplayMemberPath="Title"
+                                  SelectedItem="{Binding SelectedSource, Mode=TwoWay}" MinHeight="30"
+                                  ToolTip="{Binding SelectedSource.Details}" AutomationProperties.Name="{loc:Loc subs.title}"
+                                  GotKeyboardFocus="Sources_GotKeyboardFocus" />
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <!-- Add: one menu for every source; each one sorts out servers vs subscriptions itself. -->
+                        <WrapPanel Margin="0,0,0,6">
+                            <Border Background="#F6F9FA" BorderBrush="#BFCDD4" BorderThickness="1" CornerRadius="6" Margin="0,0,6,0">
+                                <Menu Background="Transparent">
+                                    <MenuItem Header="{loc:Loc import.add}" Padding="10,4" ToolTip="{loc:Loc tip.subscriptionAdd}">
+                                        <MenuItem Header="{loc:Loc import.clipboard}" Command="{Binding ImportClipboardCommand}"
+                                                  ToolTip="{loc:Loc tip.importClipboard}" />
+                                        <MenuItem Header="{loc:Loc import.file}" Command="{Binding ImportFileCommand}"
+                                                  ToolTip="{loc:Loc tip.importFile}" />
+                                        <Separator />
+                                        <MenuItem Header="{loc:Loc import.qrFile}" Command="{Binding ImportQrFileCommand}"
+                                                  ToolTip="{loc:Loc tip.qrFile}" />
+                                        <MenuItem Header="{loc:Loc import.qrClipboard}" Command="{Binding ImportQrClipboardCommand}"
+                                                  ToolTip="{loc:Loc tip.qrClipboard}" />
+                                        <MenuItem Header="{loc:Loc import.qrWebcam}" Command="{Binding ImportQrWebcamCommand}"
+                                                  ToolTip="{loc:Loc tip.qrWebcam}" />
+                                        <Separator />
+                                        <MenuItem Header="{loc:Loc import.manual}" Command="{Binding ImportManualCommand}"
+                                                  ToolTip="{loc:Loc tip.importManual}" />
+                                    </MenuItem>
+                                </Menu>
+                            </Border>
+                            <Button Content="{loc:Loc profile.rename}" Command="{Binding RenameCommand}"
+                                    Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.renameAny}" />
+                            <Button Content="{loc:Loc profile.remove}" Command="{Binding RemoveCommand}"
+                                    Padding="10,4" ToolTip="{loc:Loc tip.removeAny}" />
+                        </WrapPanel>
 
-                <!-- Vertical toggle: the arrows point where the panel will go (◀ hide, ▶ show) -->
-                <Button Grid.Column="1" Command="{Binding ToggleSubscriptionsPanelCommand}"
-                        Width="24" Margin="4,22,4,0" Padding="0" ToolTip="{loc:Loc sources.toggleTip}">
-                    <StackPanel>
-                        <TextBlock Text="{Binding SubscriptionsToggleArrow}" HorizontalAlignment="Center" Margin="0,6,0,8" />
-                        <TextBlock Text="{loc:Loc subs.title}" HorizontalAlignment="Center">
-                            <TextBlock.LayoutTransform>
-                                <RotateTransform Angle="-90" />
-                            </TextBlock.LayoutTransform>
-                        </TextBlock>
-                        <TextBlock Text="{Binding SubscriptionsToggleArrow}" HorizontalAlignment="Center" Margin="0,8,0,6" />
+                        <!-- Tools -->
+                        <WrapPanel>
+                            <Button Content="{loc:Loc profile.ping}" Command="{Binding PingCommand}"
+                                    Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.ping}">
+                            </Button>
+                            <Button Content="{loc:Loc profile.pingProxy}" Command="{Binding PingProxyCommand}"
+                                    Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.pingProxy}">
+                            </Button>
+                            <Button Content="{loc:Loc profile.speedTest}" Command="{Binding SpeedTestCommand}"
+                                    Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.speedTest}">
+                            </Button>
+                            <Button Content="{loc:Loc subscription.refresh}" Command="{Binding RefreshSubscriptionsCommand}"
+                                    Padding="10,4" Margin="6,0,0,0" ToolTip="{loc:Loc tip.refreshSelected}" />
+                        </WrapPanel>
                     </StackPanel>
-                </Button>
-
-                <!-- Server list (filtered by the selected subscription) -->
-                <DockPanel Grid.Column="2">
-                    <TextBlock DockPanel.Dock="Top" Text="{Binding ServersHeader}" FontWeight="SemiBold"
-                               Margin="2,0,0,4" TextTrimming="CharacterEllipsis" />
-                    <ListBox ItemsSource="{Binding ServersView}"
-                             SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
-                             GotKeyboardFocus="Servers_GotKeyboardFocus"
-                             HorizontalContentAlignment="Stretch"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="2,2,8,2"> <!-- right margin: clear of the scrollbar -->
-                                    <!-- Name; the connected server is highlighted green + bold. -->
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="●" FontSize="11" Foreground="#3FB950" VerticalAlignment="Center"
-                                                   Margin="0,0,4,0"
-                                                   Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
-                                        <TextBlock Text="{Binding Tag}" TextTrimming="CharacterEllipsis">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="FontWeight" Value="Bold" />
-                                                            <Setter Property="Foreground" Value="#2E7D32" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
+                    <Grid>
+                        <TextBlock Text="{loc:Loc servers.empty}" Foreground="#496476" Margin="4,12" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=ServerList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ListBox x:Name="ServerList" ItemsSource="{Binding ServersView}" BorderThickness="0" Background="Transparent"
+                                 VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                                 SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                 GotKeyboardFocus="Servers_GotKeyboardFocus"
+                                 HorizontalContentAlignment="Stretch"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.ContainerStyle>
+                                        <Style TargetType="GroupItem">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="GroupItem">
+                                                        <Expander Template="{StaticResource ServerGroupTemplate}" IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,0,0,6"
+                                                                  HorizontalContentAlignment="Stretch">
+                                                            <ItemsPresenter Margin="12,4,0,0" />
+                                                        </Expander>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </GroupStyle.ContainerStyle>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="2,2,8,2"> <!-- right margin: clear of the scrollbar -->
+                                        <!-- Name; the connected server is highlighted green + bold. -->
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="●" FontSize="11" Foreground="#3FB950" VerticalAlignment="Center"
+                                                       Margin="0,0,4,0"
+                                                       Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding Tag}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                <Setter Property="FontWeight" Value="Bold" />
+                                                                <Setter Property="Foreground" Value="#2E7D32" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <TextBlock Foreground="Gray" FontSize="11">
+                                            <Run Text="{Binding Protocol}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding Server}" />
+                                            <Run Text=":" />
+                                            <Run Text="{Binding Port}" />
                                         </TextBlock>
+                                        <TextBlock Text="{loc:Loc profile.insecure}" FontSize="11" Foreground="#C0392B"
+                                                   Visibility="{Binding SkipsCertCheck, Converter={StaticResource BoolToVis}}"
+                                                   ToolTip="{loc:Loc tip.insecure}" />
+                                        <!-- "In group" checkbox with the ping latency on the same line, latency indented to the right. -->
+                                        <WrapPanel Margin="0,2,0,0"> <!-- wraps when all three figures are shown -->
+                                            <CheckBox Content="{loc:Loc profile.inGroup}" FontSize="11" VerticalAlignment="Center"
+                                                      IsChecked="{Binding InGroup, Mode=TwoWay}"
+                                                      Command="{Binding DataContext.GroupChangedCommand,
+                                                                RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                      ToolTip="{loc:Loc tip.inGroup}" />
+                                            <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Text="{Binding LatencyText}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <!-- Reachable: green ms. Unreachable: gray dash. Never pinged: hidden. -->
+                                                        <Setter Property="Foreground" Value="#2E7D32" />
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding LatencyMs}" Value="{x:Null}">
+                                                                <Setter Property="Foreground" Value="Gray" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding LatencyText}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <!-- Ping through the server: green ms = works, red = no answer, gray … = running. -->
+                                            <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Text="{Binding ProxyLatencyText}" ToolTip="{loc:Loc tip.pingProxy}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#2E7D32" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ProxyLatencyMs}" Value="{x:Null}">
+                                                                <Setter Property="Foreground" Value="#C0392B" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding ProxyLatencyText}" Value="…">
+                                                                <Setter Property="Foreground" Value="Gray" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding ProxyLatencyText}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <!-- Speed test of this server (on demand): ↓ Mbit/s -->
+                                            <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Text="{Binding SpeedText}" Foreground="#1F5FA8" ToolTip="{loc:Loc tip.speedTest}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SpeedText}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </WrapPanel>
                                     </StackPanel>
-                                    <TextBlock Foreground="Gray" FontSize="11">
-                                        <Run Text="{Binding Protocol}" />
-                                        <Run Text=" · " />
-                                        <Run Text="{Binding Server}" />
-                                        <Run Text=":" />
-                                        <Run Text="{Binding Port}" />
-                                    </TextBlock>
-                                    <TextBlock Text="{loc:Loc profile.insecure}" FontSize="11" Foreground="#C0392B"
-                                               Visibility="{Binding SkipsCertCheck, Converter={StaticResource BoolToVis}}"
-                                               ToolTip="{loc:Loc tip.insecure}" />
-                                    <!-- "In group" checkbox with the ping latency on the same line, latency indented to the right. -->
-                                    <WrapPanel Margin="0,2,0,0"> <!-- wraps when all three figures are shown -->
-                                        <CheckBox Content="{loc:Loc profile.inGroup}" FontSize="11" VerticalAlignment="Center"
-                                                  IsChecked="{Binding InGroup, Mode=TwoWay}"
-                                                  Command="{Binding DataContext.GroupChangedCommand,
-                                                            RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                  ToolTip="{loc:Loc tip.inGroup}" />
-                                        <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                   Text="{Binding LatencyText}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <!-- Reachable: green ms. Unreachable: gray dash. Never pinged: hidden. -->
-                                                    <Setter Property="Foreground" Value="#2E7D32" />
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding LatencyMs}" Value="{x:Null}">
-                                                            <Setter Property="Foreground" Value="Gray" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding LatencyText}" Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <!-- Ping through the server: green ms = works, red = no answer, gray … = running. -->
-                                        <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                   Text="{Binding ProxyLatencyText}" ToolTip="{loc:Loc tip.pingProxy}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#2E7D32" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ProxyLatencyMs}" Value="{x:Null}">
-                                                            <Setter Property="Foreground" Value="#C0392B" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding ProxyLatencyText}" Value="…">
-                                                            <Setter Property="Foreground" Value="Gray" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding ProxyLatencyText}" Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <!-- Speed test of this server (on demand): ↓ Mbit/s -->
-                                        <TextBlock FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                   Text="{Binding SpeedText}" Foreground="#1F5FA8" ToolTip="{loc:Loc tip.speedTest}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding SpeedText}" Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource PanelTitle}" Text="{loc:Loc nav.stats}" />
+                        <TextBlock Text="{loc:Loc stats.session}" FontWeight="SemiBold" Margin="0,4,0,8" />
+                        <TextBlock Text="{Binding Session.Duration}" FontSize="26" FontWeight="SemiBold" />
+                        <WrapPanel Margin="0,8,0,18">
+                            <StackPanel Margin="0,0,28,4">
+                                <TextBlock Text="{loc:Loc stats.received}" Foreground="#496476" />
+                                <TextBlock Text="{Binding Session.Received}" FontSize="17" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc stats.sent}" Foreground="#496476" />
+                                <TextBlock Text="{Binding Session.Sent}" FontSize="17" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="{loc:Loc subs.title}" FontWeight="SemiBold" />
+                        <ItemsControl x:Name="UsageList" ItemsSource="{Binding SubscriptionUsage}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,8,0,6">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding ProviderUsage}" Foreground="#496476" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{loc:Loc stats.noSubscriptions}" Margin="0,6" Foreground="#496476">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=UsageList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+                <DockPanel Visibility="{Binding IsChecked, ElementName=LogsTab, Converter={StaticResource BoolToVis}}">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PanelTitle}" Text="{loc:Loc nav.logs}" />
+                    <TextBox Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FlowDirection="LeftToRight"
+                             AutomationProperties.Name="{loc:Loc nav.logs}" Background="#F7F9FA" Padding="8" BorderThickness="0" />
                 </DockPanel>
             </Grid>
-        </DockPanel>
-
-        <!-- Right panel -->
-        <Grid Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Margin="12,0,0,0"
+        </Border>
+        <Grid Grid.Row="1" Grid.Column="1" Margin="14,0,0,0"
               FlowDirection="{Binding FlowDirection, Source={x:Static loc:LocalizationManager.Instance}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-
-            <Button Grid.Row="0" Content="{Binding ConnectButtonText}"
-                    Command="{Binding ConnectCommand}"
-                    Height="44" FontSize="15" FontWeight="SemiBold" ToolTip="{loc:Loc tip.connect}" />
-
-            <StackPanel Grid.Row="1" Margin="2,10">
-                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="#333" />
-                <!-- Provider info for the selected server's subscription (title, traffic, expiry, announce) -->
-                <TextBlock Text="{Binding SubscriptionInfo}" TextWrapping="Wrap" Foreground="#666"
-                           FontSize="11" Margin="0,6,0,0">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding SubscriptionInfo}" Value="{x:Null}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <!-- Provider links for that subscription; each collapses when the provider didn't send it -->
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock Margin="0,0,14,0" FontSize="11">
-                        <Hyperlink Command="{Binding OpenSupportCommand}" ToolTip="{Binding SubscriptionSupportUrl}">
-                            <Run Text="{loc:Loc sub.support}" />
-                        </Hyperlink>
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SubscriptionSupportUrl}" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Margin="0,0,14,0" FontSize="11">
-                        <Hyperlink Command="{Binding OpenWebPageCommand}" ToolTip="{Binding SubscriptionWebPageUrl}">
-                            <Run Text="{loc:Loc sub.website}" />
-                        </Hyperlink>
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SubscriptionWebPageUrl}" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+            <Button x:Name="ConnectButton" Style="{StaticResource PowerButton}" Command="{Binding ConnectCommand}"
+                    ToolTip="{loc:Loc tip.connect}" AutomationProperties.Name="{Binding ConnectButtonText}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ConnectButtonText}" VerticalAlignment="Center" />
                 </StackPanel>
-            </StackPanel>
+            </Button>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,10,0,0">
+                    <StackPanel Margin="6,0,6,12">
+                        <TextBlock Text="{Binding SessionHeading}" TextWrapping="Wrap" Foreground="#193747" FontWeight="SemiBold" />
+                        <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Loc stats.session}" Foreground="#496476" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding Session.Duration}" FontWeight="SemiBold" FlowDirection="LeftToRight" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="{Binding StatusText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasSessionNotice, Converter={StaticResource BoolToVis}}" />
+                        <!-- Provider info for the selected server's subscription (title, traffic, expiry, announce) -->
+                        <TextBlock Text="{Binding SubscriptionInfo}" TextWrapping="Wrap" Foreground="#666"
+                                   FontSize="11" Margin="0,6,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SubscriptionInfo}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <!-- Provider links for that subscription; each collapses when the provider didn't send it -->
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Margin="0,0,14,0" FontSize="11">
+                                <Hyperlink Command="{Binding OpenSupportCommand}" ToolTip="{Binding SubscriptionSupportUrl}">
+                                    <Run Text="{loc:Loc sub.support}" />
+                                </Hyperlink>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SubscriptionSupportUrl}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Margin="0,0,14,0" FontSize="11">
+                                <Hyperlink Command="{Binding OpenWebPageCommand}" ToolTip="{Binding SubscriptionWebPageUrl}">
+                                    <Run Text="{loc:Loc sub.website}" />
+                                </Hyperlink>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SubscriptionWebPageUrl}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
 
-            <!-- Routing settings -->
-            <GroupBox Grid.Row="2" Header="{loc:Loc routing.title}" Padding="8,4" Margin="0,0,0,8">
-                <StackPanel>
-                    <TextBlock Text="{loc:Loc routing.mode}" Foreground="#666" Margin="0,0,0,2" />
-                    <!-- ItemTemplate (not DisplayMemberPath) so the closed box re-renders the
-                         label when the language changes; the items themselves never change. -->
-                    <ComboBox ItemsSource="{Binding Modes}"
-                              SelectedValuePath="Mode"
-                              SelectedValue="{Binding SelectedMode, Mode=TwoWay}"
-                              TextSearch.TextPath="Label"
-                              ToolTip="{loc:Loc tip.mode}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-
-                    <!-- Direct, bypassing the VPN (Rules mode): geo sets, then the user's own lists. -->
-                    <TextBlock Text="{loc:Loc routing.directHint}"
-                               Foreground="#666" Margin="0,10,0,2" TextWrapping="Wrap" />
-                    <CheckBox Content="{loc:Loc routing.directRuSites}"
-                              IsChecked="{Binding DirectRuSites, Mode=TwoWay}"
-                              IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directRuSites}" />
-                    <CheckBox Content="{loc:Loc routing.directRuIp}"
-                              IsChecked="{Binding DirectRuIp, Mode=TwoWay}"
-                              IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directRuIp}" />
-                    <CheckBox Content="{loc:Loc routing.directLan}"
-                              IsChecked="{Binding DirectLan, Mode=TwoWay}"
-                              IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directLan}" />
-
-                    <!-- The user's own routing lists. Each button carries a glyph for what it routes:
-                         a program window (per-app rules, either way), a globe (sites direct),
-                         a shield (sites through the VPN). -->
-                    <Border Background="#F6F8FA" BorderBrush="#E1E4E8" BorderThickness="1" CornerRadius="4"
-                            Padding="8,6,8,2" Margin="0,8,0,0">
+                    <Border x:Name="SettingsPanel" Style="{StaticResource Surface}"
+                            Visibility="{Binding IsChecked, ElementName=SettingsToggle, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="{loc:Loc routing.listsTitle}" Foreground="#555" FontSize="12" Margin="0,0,0,4" />
-                            <WrapPanel>
-                                <Button Command="{Binding OpenAppsCommand}" Padding="10,4" Margin="0,0,8,6"
-                                        ToolTip="{loc:Loc tip.apps}" AutomationProperties.Name="{loc:Loc routing.apps}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE737;" />
-                                        <TextBlock Text="{loc:Loc routing.apps}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Command="{Binding DirectDomainsCommand}" Padding="10,4" Margin="0,0,8,6"
-                                        ToolTip="{loc:Loc tip.directDomains}" AutomationProperties.Name="{loc:Loc routing.directDomains}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE774;" />
-                                        <TextBlock Text="{loc:Loc routing.directDomains}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Command="{Binding ProxyDomainsCommand}" Padding="10,4" Margin="0,0,0,6"
-                                        ToolTip="{loc:Loc tip.proxyDomains}" AutomationProperties.Name="{loc:Loc routing.proxyDomains}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xEA18;" />
-                                        <TextBlock Text="{loc:Loc routing.proxyDomains}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </WrapPanel>
+                            <TextBlock Style="{StaticResource PanelTitle}" Text="{loc:Loc routing.title}" />
+                            <TextBlock Text="{loc:Loc routing.mode}" Foreground="#666" Margin="0,0,0,2" />
+                            <!-- ItemTemplate (not DisplayMemberPath) so the closed box re-renders the
+                                 label when the language changes; the items themselves never change. -->
+                            <ComboBox ItemsSource="{Binding Modes}"
+                                      SelectedValuePath="Mode"
+                                      SelectedValue="{Binding SelectedMode, Mode=TwoWay}"
+                                      TextSearch.TextPath="Label"
+                                      ToolTip="{loc:Loc tip.mode}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <!-- Direct, bypassing the VPN (Rules mode): geo sets, then the user's own lists. -->
+                            <TextBlock Text="{loc:Loc routing.directHint}"
+                                       Foreground="#666" Margin="0,10,0,2" TextWrapping="Wrap" />
+                            <CheckBox Content="{loc:Loc routing.directRuSites}"
+                                      IsChecked="{Binding DirectRuSites, Mode=TwoWay}"
+                                      IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directRuSites}" />
+                            <CheckBox Content="{loc:Loc routing.directRuIp}"
+                                      IsChecked="{Binding DirectRuIp, Mode=TwoWay}"
+                                      IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directRuIp}" />
+                            <CheckBox Content="{loc:Loc routing.directLan}"
+                                      IsChecked="{Binding DirectLan, Mode=TwoWay}"
+                                      IsEnabled="{Binding IsRuleMode}" Margin="0,2,0,0" ToolTip="{loc:Loc tip.directLan}" />
+
+                            <!-- The user's own routing lists. Each button carries a glyph for what it routes:
+                                 a program window (per-app rules, either way), a globe (sites direct),
+                                 a shield (sites through the VPN). -->
+                            <Border Background="#F6F8FA" BorderBrush="#E1E4E8" BorderThickness="1" CornerRadius="4"
+                                    Padding="8,6,8,2" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Loc routing.listsTitle}" Foreground="#555" FontSize="12" Margin="0,0,0,4" />
+                                    <WrapPanel>
+                                        <Button Command="{Binding OpenAppsCommand}" Padding="10,4" Margin="0,0,8,6"
+                                                ToolTip="{loc:Loc tip.apps}" AutomationProperties.Name="{loc:Loc routing.apps}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE737;" />
+                                                <TextBlock Text="{loc:Loc routing.apps}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding DirectDomainsCommand}" Padding="10,4" Margin="0,0,8,6"
+                                                ToolTip="{loc:Loc tip.directDomains}" AutomationProperties.Name="{loc:Loc routing.directDomains}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE774;" />
+                                                <TextBlock Text="{loc:Loc routing.directDomains}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding ProxyDomainsCommand}" Padding="10,4" Margin="0,0,0,6"
+                                                ToolTip="{loc:Loc tip.proxyDomains}" AutomationProperties.Name="{loc:Loc routing.proxyDomains}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xEA18;" />
+                                                <TextBlock Text="{loc:Loc routing.proxyDomains}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Options -->
+                            <CheckBox Content="{loc:Loc routing.blockAds}"
+                                      IsChecked="{Binding BlockAds, Mode=TwoWay}"
+                                      ToolTip="{loc:Loc tip.blockAds}" Margin="0,12,0,0" />
+                            <CheckBox Content="{loc:Loc routing.autoConnect}"
+                                      IsChecked="{Binding AutoConnect, Mode=TwoWay}"
+                                      ToolTip="{loc:Loc tip.autoConnect}" Margin="0,6,0,0" />
+                            <CheckBox Content="{loc:Loc routing.killSwitch}"
+                                      IsChecked="{Binding KillSwitchEnabled, Mode=TwoWay}"
+                                      ToolTip="{loc:Loc tip.killSwitch}" Margin="0,6,0,0" />
+                            <CheckBox Content="{loc:Loc routing.enableIpv6}"
+                                      IsChecked="{Binding EnableIpv6, Mode=TwoWay}"
+                                      ToolTip="{loc:Loc tip.enableIpv6}" Margin="0,6,0,0" />
+
+                            <Separator Margin="0,12,0,8" />
+
+                            <TextBlock Text="{loc:Loc dns.title}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="{loc:Loc dns.hint}" Foreground="#666" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="{loc:Loc dns.check}"
+                                        Command="{Binding CheckDnsCommand}" Padding="10,2" Margin="6,0,0,0"
+                                        ToolTip="{loc:Loc tip.dnsCheck}" />
+                                <ComboBox ItemsSource="{Binding DnsProviders}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Id"
+                                          SelectedValue="{Binding SelectedDnsProviderId, Mode=TwoWay}"
+                                          ToolTip="{loc:Loc tip.dnsProvider}" />
+                            </DockPanel>
+
+                            <Separator Margin="0,12,0,8" />
+
+                            <TextBlock Text="{loc:Loc routing.failoverTitle}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <CheckBox Content="{loc:Loc routing.autoSwitch}"
+                                      IsChecked="{Binding AutoSwitch, Mode=TwoWay}"
+                                      ToolTip="{loc:Loc tip.autoSwitch}" />
+                            <TextBlock Text="{Binding GroupHint}" Foreground="#666" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
 
-                    <!-- Options -->
-                    <CheckBox Content="{loc:Loc routing.blockAds}"
-                              IsChecked="{Binding BlockAds, Mode=TwoWay}"
-                              ToolTip="{loc:Loc tip.blockAds}" Margin="0,12,0,0" />
-                    <CheckBox Content="{loc:Loc routing.autoConnect}"
-                              IsChecked="{Binding AutoConnect, Mode=TwoWay}"
-                              ToolTip="{loc:Loc tip.autoConnect}" Margin="0,6,0,0" />
-                    <CheckBox Content="{loc:Loc routing.killSwitch}"
-                              IsChecked="{Binding KillSwitchEnabled, Mode=TwoWay}"
-                              ToolTip="{loc:Loc tip.killSwitch}" Margin="0,6,0,0" />
-                    <CheckBox Content="{loc:Loc routing.enableIpv6}"
-                              IsChecked="{Binding EnableIpv6, Mode=TwoWay}"
-                              ToolTip="{loc:Loc tip.enableIpv6}" Margin="0,6,0,0" />
-
-                    <Separator Margin="0,12,0,8" />
-
-                    <TextBlock Text="{loc:Loc dns.title}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBlock Text="{loc:Loc dns.hint}" Foreground="#666" FontSize="11"
-                               TextWrapping="Wrap" Margin="0,0,0,4" />
-                    <DockPanel LastChildFill="True">
-                        <Button DockPanel.Dock="Right" Content="{loc:Loc dns.check}"
-                                Command="{Binding CheckDnsCommand}" Padding="10,2" Margin="6,0,0,0"
-                                ToolTip="{loc:Loc tip.dnsCheck}" />
-                        <ComboBox ItemsSource="{Binding DnsProviders}"
-                                  DisplayMemberPath="Label"
-                                  SelectedValuePath="Id"
-                                  SelectedValue="{Binding SelectedDnsProviderId, Mode=TwoWay}"
-                                  ToolTip="{loc:Loc tip.dnsProvider}" />
-                    </DockPanel>
-
-                    <Separator Margin="0,12,0,8" />
-
-                    <TextBlock Text="{loc:Loc routing.failoverTitle}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <CheckBox Content="{loc:Loc routing.autoSwitch}"
-                              IsChecked="{Binding AutoSwitch, Mode=TwoWay}"
-                              ToolTip="{loc:Loc tip.autoSwitch}" />
-                    <TextBlock Text="{Binding GroupHint}" Foreground="#666" FontSize="11"
-                               TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
-            </GroupBox>
-
-            <TextBox Grid.Row="3" Text="{Binding Log, Mode=OneWay}"
-                     IsReadOnly="True" FontFamily="Consolas" FontSize="11"
-                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                     TextWrapping="NoWrap" Background="#FAFAFA" BorderBrush="#DDD" BorderThickness="1" />
-
+            </ScrollViewer>
         </Grid>
     </Grid>
 </Window>

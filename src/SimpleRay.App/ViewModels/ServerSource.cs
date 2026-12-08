@@ -1,3 +1,4 @@
+using SimpleRay.App.Infrastructure;
 using SimpleRay.App.Localization;
 using SimpleRay.App.Services;
 using SimpleRay.Core.Models;
@@ -10,8 +11,22 @@ public enum ServerSourceKind { All, Manual, Subscription }
 /// One row of the subscriptions panel: "All servers", "Added manually" or a subscription.
 /// Selecting it filters the server list to <see cref="Matches"/>.
 /// </summary>
-public sealed record ServerSource(ServerSourceKind Kind, string Title, string Details, SubscriptionEntry? Entry = null)
+public sealed class ServerSource(ServerSourceKind kind, string title, string details, SubscriptionEntry? entry = null) : ObservableObject
 {
+    public ServerSourceKind Kind { get; } = kind;
+    public string Title { get; } = title;
+    public string Details { get; } = details;
+    public SubscriptionEntry? Entry { get; } = entry;
+
+    private bool _isExpanded;
+    public bool IsExpanded { get => _isExpanded; set => SetField(ref _isExpanded, value); }
+
+    public string ProviderUsage => Entry?.Info.Used is long used
+        ? Entry.Info.Total is > 0 and long total
+            ? L.Format("sub.info.traffic", SubscriptionText.FormatBytes(used), SubscriptionText.FormatBytes(total))
+            : L.Format("sub.info.trafficUnlimited", SubscriptionText.FormatBytes(used))
+        : L["stats.notReported"];
+
     /// <summary>Stable identity across rebuilds (to keep the selection).</summary>
     public string Key => Kind == ServerSourceKind.Subscription ? "sub:" + Entry!.Url : Kind.ToString();
 
