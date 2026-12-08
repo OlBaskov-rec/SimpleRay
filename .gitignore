@@ -536,3 +536,4 @@ update-signing.p8
 
 # Generated Amnezia engine and accompanying upstream notices (packaged, not committed).
 /src/SimpleRay.App/runtime/core/amnezia-box*
+/screenshots/

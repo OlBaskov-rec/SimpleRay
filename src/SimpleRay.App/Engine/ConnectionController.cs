@@ -252,21 +252,22 @@ public sealed class ConnectionController
         }
     }
 
-    private static readonly HttpClient _livenessHttp = new() { Timeout = TimeSpan.FromSeconds(6) };
+    private static readonly HttpClient _livenessHttp = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false })
+        { Timeout = TimeSpan.FromSeconds(12) };
 
-    /// <summary>
-    /// Liveness probe: a tiny request that must travel THROUGH the tunnel to succeed (foreign
-    /// host → proxy in Rule/Global mode). Returns false on any failure so the monitor can react.
-    /// </summary>
+    // Test the current system route. A blocked or slow individual test site should not force a restart.
     private static async Task<bool> ProbeTunnelAsync(CancellationToken ct)
     {
-        try
+        foreach (string url in new[] { "https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204" })
         {
-            using var resp = await _livenessHttp.GetAsync(
-                "https://www.gstatic.com/generate_204", HttpCompletionOption.ResponseHeadersRead, ct)
-                .ConfigureAwait(false);
-            return (int)resp.StatusCode is 204 or 200;
+            try
+            {
+                using var response = await _livenessHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                if ((int)response.StatusCode is 204 or 200) return true;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+            catch (HttpRequestException) { }
         }
-        catch { return false; }
+        return false;
     }
 }

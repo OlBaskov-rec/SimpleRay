@@ -105,6 +105,23 @@ public partial class App : Application
             return;
         }
 
+        // Run the real camera dialog against a reproducible still, without loading user profiles.
+        if (e.Args.Length > 0 && e.Args[0] == "--camera-test-image")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (e.Args.Length != 2 || !File.Exists(e.Args[1]))
+            {
+                MessageBox.Show("SimpleRay.exe --camera-test-image <PNG / JPEG>", "SimpleRay");
+                Shutdown(2);
+                return;
+            }
+            var preview = new WebcamQrWindow(e.Args[1]);
+            if (preview.ShowDialog() == true && preview.Result is { } result)
+                MessageBox.Show(result, Localization.LocalizationManager.Instance["camera.review"]);
+            Shutdown();
+            return;
+        }
+
         // Dev-only headless probe of the WinRT camera pipeline (init → frames → BGRA copy).
         if (e.Args.Contains("--camera-selftest"))
         {

@@ -1,163 +1,98 @@
-using System;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Media.Capture;
 using Windows.Media.Capture.Frames;
+using Windows.Media.MediaProperties;
+using SimpleRay.App.Localization;
 
 namespace SimpleRay.App.Services;
 
-[ComImport]
-[Guid("5B0D3235-4DBA-4D44-865E-8F1D0E4FD04D")]
-[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-internal unsafe interface IMemoryBufferByteAccess
-{
-    void GetBuffer(out byte* buffer, out uint capacity);
-}
-
-/// <summary>
-/// Live camera frame source via WinRT MediaCapture (no external native packages).
-/// Raises <see cref="FrameBgra"/> per frame with tightly-packed BGRA8 pixels for
-/// preview + QR decoding. Frames arrive on a thread-pool thread.
-/// </summary>
+/// <summary>Delivers CPU BGRA pixels. A frame's buffer belongs to the scanner until the callback returns.</summary>
 public sealed class WebcamQrScanner : IAsyncDisposable
 {
     private MediaCapture? _capture;
     private MediaFrameReader? _reader;
-
-    // One reusable frame buffer instead of ~8 MB per frame: reallocated only when the frame
-    // size changes. Overlapping FrameArrived callbacks are dropped (TryEnter) so a frame is
-    // never overwritten while a handler is still reading it.
     private readonly object _frameGate = new();
     private byte[]? _buffer;
+    private TypedEventHandler<MediaFrameReader, MediaFrameArrivedEventArgs>? _handler;
 
-    /// <summary>
-    /// (bgra bytes, width, height) — invoked on a thread-pool thread. The buffer is reused
-    /// across frames, so it is valid ONLY for the duration of the synchronous call; a handler
-    /// that needs to keep the pixels must copy them before returning.
-    /// </summary>
     public event Action<byte[], int, int>? FrameBgra;
 
-    public async Task StartAsync()
+    public async Task StartAsync(CancellationToken ct = default)
     {
-        var groups = await MediaFrameSourceGroup.FindAllAsync();
-        MediaFrameSourceGroup? group = null;
-        MediaFrameSourceInfo? colorInfo = null;
-        foreach (var g in groups)
+        var groups = await MediaFrameSourceGroup.FindAllAsync().AsTask(ct);
+        var candidates = groups.SelectMany(group => group.SourceInfos
+            .Where(s => s.SourceKind == MediaFrameSourceKind.Color &&
+                s.MediaStreamType is MediaStreamType.VideoPreview or MediaStreamType.VideoRecord)
+            .Select(info => (group, info))).OrderBy(x => x.info.MediaStreamType != MediaStreamType.VideoPreview).ToArray();
+        if (candidates.Length == 0) throw new InvalidOperationException(LocalizationManager.Instance["camera.noDevice"]);
+        Exception? last = null;
+        foreach (var mode in new[] { MediaCaptureSharingMode.SharedReadOnly, MediaCaptureSharingMode.ExclusiveControl })
+        foreach (var (group, info) in candidates)
         {
-            var info = g.SourceInfos.FirstOrDefault(si =>
-                si.SourceKind == MediaFrameSourceKind.Color &&
-                (si.MediaStreamType == MediaStreamType.VideoPreview ||
-                 si.MediaStreamType == MediaStreamType.VideoRecord));
-            if (info is not null) { group = g; colorInfo = info; break; }
-        }
-        if (group is null || colorInfo is null)
-            throw new InvalidOperationException("Камера не найдена.");
-
-        _capture = new MediaCapture();
-        await _capture.InitializeAsync(new MediaCaptureInitializationSettings
-        {
-            SourceGroup = group,
-            SharingMode = MediaCaptureSharingMode.ExclusiveControl,
-            MemoryPreference = MediaCaptureMemoryPreference.Cpu,
-            StreamingCaptureMode = StreamingCaptureMode.Video,
-        });
-
-        // Read the camera's native format and convert each frame to BGRA8 ourselves —
-        // more compatible than forcing a subtype the device may not deliver.
-        var source = _capture.FrameSources[colorInfo.Id];
-        _reader = await _capture.CreateFrameReaderAsync(source);
-        _reader.FrameArrived += OnFrameArrived;
-        await _reader.StartAsync();
-    }
-
-    private void OnFrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
-    {
-        // Drop this frame if a previous one is still being processed: the shared buffer must
-        // not be overwritten while a handler reads it. The camera just delivers the next frame.
-        if (!Monitor.TryEnter(_frameGate)) return;
-        try
-        {
-            using var frame = sender.TryAcquireLatestFrame();
-            var bmp = frame?.VideoMediaFrame?.SoftwareBitmap;
-            if (bmp is null) return;
-
-            SoftwareBitmap? converted = null;
+            ct.ThrowIfCancellationRequested();
             try
             {
-                var src = bmp;
-                if (bmp.BitmapPixelFormat != BitmapPixelFormat.Bgra8)
+                _capture = new MediaCapture();
+                await _capture.InitializeAsync(new MediaCaptureInitializationSettings
                 {
-                    converted = SoftwareBitmap.Convert(bmp, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-                    src = converted;
+                    SourceGroup = group, SharingMode = mode, MemoryPreference = MediaCaptureMemoryPreference.Cpu,
+                    StreamingCaptureMode = StreamingCaptureMode.Video
+                }).AsTask(ct);
+                var source = _capture.FrameSources[info.Id];
+                try { _reader = await _capture.CreateFrameReaderAsync(source, MediaEncodingSubtypes.Bgra8).AsTask(ct); }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    _reader = await _capture.CreateFrameReaderAsync(source).AsTask(ct);
                 }
-
-                int w = src.PixelWidth, h = src.PixelHeight;
-                var buffer = EnsureBuffer(w, h);
-                if (CopyBgraInto(src, buffer))
-                    FrameBgra?.Invoke(buffer, w, h);
+                var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                void OnFrame(MediaFrameReader reader, MediaFrameArrivedEventArgs args)
+                {
+                    if (!Monitor.TryEnter(_frameGate)) return;
+                    try
+                    {
+                        using var frame = reader.TryAcquireLatestFrame();
+                        using var bitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
+                        if (bitmap is null) return;
+                        using var converted = bitmap.BitmapPixelFormat == BitmapPixelFormat.Bgra8
+                            ? null : SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8);
+                        var pixels = converted ?? bitmap;
+                        int size = checked(pixels.PixelWidth * pixels.PixelHeight * 4);
+                        if (_buffer?.Length != size) _buffer = new byte[size];
+                        pixels.CopyToBuffer(_buffer.AsBuffer());
+                        FrameBgra?.Invoke(_buffer, pixels.PixelWidth, pixels.PixelHeight);
+                        first.TrySetResult();
+                    }
+                    catch (Exception ex) { first.TrySetException(ex); }
+                    finally { Monitor.Exit(_frameGate); }
+                }
+                _handler = OnFrame;
+                _reader.FrameArrived += _handler;
+                var status = await _reader.StartAsync().AsTask(ct);
+                if (status != MediaFrameReaderStartStatus.Success)
+                    throw new InvalidOperationException(status.ToString());
+                await first.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                return;
             }
-            catch
+            catch (Exception ex) when (ex is not UnauthorizedAccessException && !ct.IsCancellationRequested)
             {
-                // drop the frame; the next one will come along
-            }
-            finally
-            {
-                converted?.Dispose();
+                last = ex;
+                await DisposeAsync();
             }
         }
-        finally
-        {
-            Monitor.Exit(_frameGate);
-        }
-    }
-
-    /// <summary>Returns the reusable buffer, (re)allocating it only when the frame size changes.</summary>
-    private byte[] EnsureBuffer(int w, int h)
-    {
-        int needed = w * h * 4;
-        if (_buffer is null || _buffer.Length != needed)
-            _buffer = new byte[needed];
-        return _buffer;
-    }
-
-    private static unsafe bool CopyBgraInto(SoftwareBitmap bmp, byte[] dst)
-    {
-        using var buffer = bmp.LockBuffer(BitmapBufferAccessMode.Read);
-        using var reference = buffer.CreateReference();
-        var byteAccess = (IMemoryBufferByteAccess)reference;
-        byteAccess.GetBuffer(out byte* dataPtr, out uint capacity);
-        if (capacity == 0) return false;
-
-        var plane = buffer.GetPlaneDescription(0);
-        int w = plane.Width, h = plane.Height, stride = plane.Stride, start = plane.StartIndex;
-        if (dst.Length < w * h * 4) return false;
-
-        // Repack into a tight w*4 stride (the source stride may include row padding).
-        for (int y = 0; y < h; y++)
-            Marshal.Copy((IntPtr)(dataPtr + start + y * stride), dst, y * w * 4, w * 4);
-        return true;
+        throw new InvalidOperationException(last is TimeoutException ? LocalizationManager.Instance["camera.noFrame"]
+            : last?.Message ?? LocalizationManager.Instance["camera.noDevice"], last);
     }
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            if (_reader is not null)
-            {
-                _reader.FrameArrived -= OnFrameArrived;
-                await _reader.StopAsync();
-                _reader.Dispose();
-            }
-        }
-        catch { /* ignore teardown errors */ }
-        finally
-        {
-            _capture?.Dispose();
-            _reader = null;
-            _capture = null;
-        }
+        var reader = _reader;
+        _reader = null;
+        if (reader is not null && _handler is not null) reader.FrameArrived -= _handler;
+        _handler = null;
+        try { if (reader is not null) await reader.StopAsync(); }
+        catch (Exception) { /* A disconnected device may already have stopped. */ }
+        finally { reader?.Dispose(); _capture?.Dispose(); _capture = null; }
     }
 }

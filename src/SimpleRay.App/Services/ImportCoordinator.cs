@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
+using System.Text;
 using Microsoft.Win32;
 using SimpleRay.App.Localization;
 
@@ -13,8 +15,6 @@ public enum ImportStatus
     ClipboardReadFail,
     FileReadFail,            // Detail = exception message
     ImageReadFail,           // Detail = exception message
-    ImageClipboardReadFail,
-    NoImage,
     QrError,                 // Detail = exception message
     QrNotRecognized,
 }
@@ -34,13 +34,29 @@ public sealed class ImportCoordinator
     {
         try
         {
-            var text = Clipboard.ContainsText() ? Clipboard.GetText() : "";
-            return new ImportOutcome(ImportStatus.Ok, text);
+            return ReadClipboard(Clipboard.GetDataObject());
         }
-        catch (Exception)
+        catch (Exception) { return new(ImportStatus.ClipboardReadFail); }
+    }
+
+    internal static ImportOutcome ReadClipboard(IDataObject? data)
+    {
+        try
         {
-            return new ImportOutcome(ImportStatus.ClipboardReadFail);
+            if (data is null) return new(ImportStatus.Ok, "");
+            var text = data.GetData(DataFormats.UnicodeText) as string ?? data.GetData(DataFormats.Text) as string;
+            if (PhotoRecognition.IsImportable(text)) return new(ImportStatus.Ok, text);
+            if (data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths)
+                return ReadFile(paths[0]);
+            if (data.GetData("PNG") is Stream png)
+            {
+                if (png.CanSeek) png.Position = 0;
+                return DecodeImage(BitmapDecoder.Create(png, BitmapCreateOptions.None, BitmapCacheOption.OnDemand).Frames[0]);
+            }
+            if (data.GetData(DataFormats.Bitmap) is BitmapSource bitmap) return DecodeImage(bitmap);
+            return new(ImportStatus.Ok, text ?? "");
         }
+        catch (Exception) { return new(ImportStatus.ClipboardReadFail); }
     }
 
     public ImportOutcome FromFile()
@@ -48,70 +64,38 @@ public sealed class ImportCoordinator
         var dlg = new OpenFileDialog
         {
             Title = L["import.file"],
-            Filter = "*.conf;*.txt|*.conf;*.txt;*.conf.txt|*.*|*.*",
+            Filter = "*.txt, *.conf, *.json, QR|*.txt;*.conf;*.json;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp|*.*|*.*",
         };
-        if (dlg.ShowDialog() != true)
-            return new ImportOutcome(ImportStatus.Cancelled);
-        try
-        {
-            return new ImportOutcome(ImportStatus.Ok, File.ReadAllText(dlg.FileName));
-        }
-        catch (Exception ex)
-        {
-            return new ImportOutcome(ImportStatus.FileReadFail, Detail: ex.Message);
-        }
+        return dlg.ShowDialog() == true ? ReadFile(dlg.FileName) : new(ImportStatus.Cancelled);
     }
 
-    public ImportOutcome FromQrFile()
+    internal static ImportOutcome ReadFile(string path)
     {
-        var dlg = new OpenFileDialog
-        {
-            Title = L["import.qrFile"],
-            Filter = "*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tiff;*.webp|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tiff;*.webp|*.*|*.*",
-        };
-        if (dlg.ShowDialog() != true)
-            return new ImportOutcome(ImportStatus.Cancelled);
-
-        string? text;
         try
         {
-            text = QrDecoder.DecodeFile(dlg.FileName);
+            using var stream = File.OpenRead(path);
+            if (stream.Length > 32L * 1024 * 1024) return new(ImportStatus.FileReadFail, Detail: L["import.tooLarge"]);
+            BitmapDecoder? decoder;
+            try { decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnDemand); }
+            catch (Exception ex) when (ex is NotSupportedException or FileFormatException) { decoder = null; }
+            if (decoder is not null) return DecodeImage(decoder.Frames[0]);
+            stream.Position = 0;
+            using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+            return new(ImportStatus.Ok, reader.ReadToEnd());
         }
-        catch (Exception ex)
-        {
-            return new ImportOutcome(ImportStatus.ImageReadFail, Detail: ex.Message);
-        }
-        return string.IsNullOrWhiteSpace(text)
-            ? new ImportOutcome(ImportStatus.QrNotRecognized)
-            : new ImportOutcome(ImportStatus.Ok, text);
+        catch (Exception ex) { return new(ImportStatus.FileReadFail, Detail: ex.Message); }
     }
 
-    public ImportOutcome FromQrClipboard()
+    internal static ImportOutcome DecodeImage(BitmapSource image)
     {
-        System.Windows.Media.Imaging.BitmapSource? image;
+        if ((long)image.PixelWidth * image.PixelHeight > 24_000_000)
+            return new(ImportStatus.ImageReadFail, Detail: L["import.tooLarge"]);
         try
         {
-            image = Clipboard.ContainsImage() ? Clipboard.GetImage() : null;
+            var text = QrDecoder.Decode(image);
+            return string.IsNullOrWhiteSpace(text) ? new(ImportStatus.QrNotRecognized) : new(ImportStatus.Ok, text);
         }
-        catch (Exception)
-        {
-            return new ImportOutcome(ImportStatus.ImageClipboardReadFail);
-        }
-        if (image is null)
-            return new ImportOutcome(ImportStatus.NoImage);
-
-        string? text;
-        try
-        {
-            text = QrDecoder.Decode(image);
-        }
-        catch (Exception ex)
-        {
-            return new ImportOutcome(ImportStatus.QrError, Detail: ex.Message);
-        }
-        return string.IsNullOrWhiteSpace(text)
-            ? new ImportOutcome(ImportStatus.QrNotRecognized)
-            : new ImportOutcome(ImportStatus.Ok, text);
+        catch (Exception ex) { return new(ImportStatus.QrError, Detail: ex.Message); }
     }
 
     public ImportOutcome FromWebcam()

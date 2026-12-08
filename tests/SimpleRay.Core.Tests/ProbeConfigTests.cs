@@ -17,6 +17,24 @@ public class ProbeConfigTests
         ShareLinkParser.Parse("hy2://pw@b.example.com:443#B"),
     };
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void LiveProbe_UsesSpecificOutboundBeforeSplitRouting(int count)
+    {
+        var cfg = SingBoxConfigGenerator.Generate(Servers.Take(count).ToArray(), new RoutingSettings { Mode = RoutingMode.Direct },
+            new GeneratorOptions { Diagnostics = new ProbeListeners(new[] { 41001, 41002 }.Take(count).ToArray(), "u", "p") });
+        for (int i = 0; i < count; i++)
+        {
+            var inbound = cfg["inbounds"]![i + 1]!;
+            var rule = cfg["route"]!["rules"]![i]!;
+            Assert.Equal("127.0.0.1", (string?)inbound["listen"]);
+            Assert.Equal("p", (string?)inbound["users"]![0]!["password"]);
+            Assert.Equal((string?)inbound["tag"], (string?)rule["inbound"]![0]);
+            Assert.Equal(count == 1 ? "proxy" : $"proxy-{i + 1}", (string?)rule["outbound"]);
+        }
+    }
+
     private static JsonObject Probe() =>
         SingBoxConfigGenerator.GenerateProbe(Servers, new[] { 41001, 41002 }, "u", "p");
 

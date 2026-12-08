@@ -74,3 +74,14 @@ dotnet test SimpleRay.sln
 
 [GNU GPL v3](LICENSE). Сведения о сторонних компонентах (включая sing-box под GPL-3.0,
 wintun и geo-данные) — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Проверка камеры на тестовом изображении
+
+В сборке для Windows ключ `--camera-test-image` подаёт PNG или JPEG в окно импорта как кадр камеры. Окно показывает распознанный результат. Проверку можно повторять без веб-камеры и обращения к провайдеру.
+
+```powershell
+.\SimpleRay.exe --camera-test-image "D:\Development\SimpleRay\tests\fixtures\camera\qr-screen.png"
+.\SimpleRay.exe --camera-test-image "D:\Development\SimpleRay\tests\fixtures\camera\link-screen.jpg"
+```
+
+На первом изображении QR читается автоматически. На втором нажмите «Сфотографировать», проверьте текст `https://example.org/demo` в окне распознавания Windows и подтвердите его. Папка `screenshots` рядом с программой содержит сохранённый PNG, в том числе когда OCR недоступен.

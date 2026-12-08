@@ -3,6 +3,20 @@
 Notable changes to SimpleRay, newest first. Each entry is written in English first,
 then in Russian. `scripts/build-local.ps1` copies this file into `build/` and `releases/`.
 
+## 0.4.2 — 2026-12-08
+
+### English
+- The Servers view opens on all subscriptions, including empty ones, with expandable headers and reserved space for the scrollbar.
+- The Add menu accepts text profiles and QR images from the clipboard or a file. The camera can import a live QR, save a PNG in `screenshots` and recognize photographed link text for review.
+- Replay a PNG or JPEG as a camera frame using `--camera-test-image`.
+- Test each visible profile with three HTTP requests to two destinations. Results show successful samples and median latency. Active profiles reuse the current engine. The reconnect monitor tries a second site before counting a failure.
+
+### Русский
+- В окне «Серверы» по умолчанию видны все подписки, включая пустые. Каждую можно раскрыть. Справа выделено место для прокрутки.
+- В меню «Добавить» файл и буфер обмена принимают текст и QR. Камера читает QR с экрана, сохраняет фото в `screenshots` и позволяет проверить распознанный текст ссылки перед импортом.
+- Для проверки распознавания без камеры можно передать PNG или JPEG через `--camera-test-image`.
+- Проверка отправляет через профиль три HTTP-запроса к двум адресам. Видны число успешных ответов и медианное время. Для активных профилей используется текущее подключение. Перед автоматическим переподключением программа проверяет доступность второго сайта.
+
 ## 0.4.1 — 2026-12-08
 
 ### English

@@ -62,10 +62,10 @@ public class LocalizationTests
     {
         "ru:crash.title", "uk:crash.title", "de:crash.title", "fr:crash.title", "es:crash.title",
         "tr:crash.title", "zh:crash.title", "fa:crash.title",
-        "de:routing.title", "de:routing.apps", "de:updates.check", "de:active.auto", "de:profile.ping", "de:dns.latency",
-        "fr:routing.mode", "fr:active.auto", "fr:apps.toDirect", "fr:profile.ping", "fr:dns.latency",
-        "es:status.error", "es:active.auto", "es:profile.ping", "es:dns.latency",
-        "tr:profile.ping", "tr:dns.latency",
+        "de:routing.title", "de:routing.apps", "de:updates.check", "de:active.auto", "de:dns.latency",
+        "fr:routing.mode", "fr:active.auto", "fr:apps.toDirect", "fr:dns.latency",
+        "es:status.error", "es:active.auto", "es:dns.latency",
+        "tr:dns.latency",
         // Unit: "Mbit/s" is written the same way in these languages.
         "de:speed.value", "fr:speed.value", "es:speed.value",
         // Loanword: German uses "Update" too.

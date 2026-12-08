@@ -486,4 +486,28 @@ public static class LocKeys
     public const string StatsNoSubscriptions = "stats.noSubscriptions";
     /// <summary>servers.empty</summary>
     public const string ServersEmpty = "servers.empty";
+    /// <summary>camera.starting</summary>
+    public const string CameraStarting = "camera.starting";
+    /// <summary>camera.noDevice</summary>
+    public const string CameraNoDevice = "camera.noDevice";
+    /// <summary>camera.noFrame</summary>
+    public const string CameraNoFrame = "camera.noFrame";
+    /// <summary>camera.capture</summary>
+    public const string CameraCapture = "camera.capture";
+    /// <summary>camera.review</summary>
+    public const string CameraReview = "camera.review";
+    /// <summary>camera.reviewHint</summary>
+    public const string CameraReviewHint = "camera.reviewHint";
+    /// <summary>camera.saved</summary>
+    public const string CameraSaved = "camera.saved";
+    /// <summary>camera.saveError</summary>
+    public const string CameraSaveError = "camera.saveError";
+    /// <summary>import.tooLarge</summary>
+    public const string ImportTooLarge = "import.tooLarge";
+    /// <summary>ping.engine</summary>
+    public const string PingEngine = "ping.engine";
+    /// <summary>ping.peerInUse</summary>
+    public const string PingPeerInUse = "ping.peerInUse";
+    /// <summary>ping.timeout</summary>
+    public const string PingTimeout = "ping.timeout";
 }

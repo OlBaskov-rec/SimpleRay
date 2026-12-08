@@ -25,6 +25,15 @@ public partial class TextInputWindow : Window
         return this;
     }
 
+    internal void AllowMultiline()
+    {
+        Input.AcceptsReturn = true;
+        Input.TextWrapping = TextWrapping.Wrap;
+        Input.MinHeight = 72;
+        Input.MaxHeight = 220;
+        Input.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto;
+    }
+
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
         DialogResult = true;

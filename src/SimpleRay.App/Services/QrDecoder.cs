@@ -24,8 +24,8 @@ public static class QrDecoder
         int h = bgra.PixelHeight;
         if (w <= 0 || h <= 0) return null;
 
-        int stride = w * 4;
-        var pixels = new byte[stride * h];
+        int stride = checked(w * 4);
+        var pixels = new byte[checked(stride * h)];
         bgra.CopyPixels(pixels, stride, 0);
 
         return DecodeBgra32(pixels, w, h);
@@ -37,7 +37,7 @@ public static class QrDecoder
     /// </summary>
     public static string? DecodeBgra32(byte[] bgra, int width, int height)
     {
-        if (bgra is null || width <= 0 || height <= 0 || bgra.Length < width * height * 4)
+        if (bgra is null || width <= 0 || height <= 0 || (long)width * height > bgra.Length / 4)
             return null;
 
         var luminance = new RGBLuminanceSource(bgra, width, height, RGBLuminanceSource.BitmapFormat.BGRA32);

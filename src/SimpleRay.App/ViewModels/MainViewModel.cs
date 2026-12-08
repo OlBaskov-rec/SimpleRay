@@ -41,6 +41,10 @@ public sealed class MainViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly ImportCoordinator _import;
     private readonly ProxyProbe _proxyProbe;
+    private CancellationTokenSource? _diagnosticCts;
+    private Task _diagnosticTask = Task.CompletedTask;
+    private bool _switchingConnection;
+    private bool CanProbe => !_switchingConnection && _diagnosticCts is null && !_shutDown;
     private bool _started;
     private bool _shutDown;
     private Task? _shutdownTask;
@@ -91,9 +95,15 @@ public sealed class MainViewModel : ObservableObject
         _connection.Reconnecting += (attempt, max) => _dispatcher.BeginInvoke(() =>
             StatusText = L.Format("status.reconnecting", attempt, max));
         _connection.GaveUpBlocked += () => _dispatcher.BeginInvoke(() =>
-            StatusText = L["status.reconnectGaveUpBlocked"]);
+        {
+            _proxyProbe.EndConnection();
+            StatusText = L["status.reconnectGaveUpBlocked"];
+        });
         _connection.GaveUpDisengaged += () => _dispatcher.BeginInvoke(() =>
-            StatusText = L["status.reconnectGaveUp"]);
+        {
+            _proxyProbe.EndConnection();
+            StatusText = L["status.reconnectGaveUp"];
+        });
         _connection.KillSwitchEngageFailed += ex => _dispatcher.BeginInvoke(() =>
             StatusText = L.Format("status.killSwitchFail", ex.Message));
 
@@ -107,15 +117,13 @@ public sealed class MainViewModel : ObservableObject
         ConnectCommand = new RelayCommand(ToggleConnectionAsync);
         ImportClipboardCommand = new RelayCommand(ImportFromClipboardAsync);
         ImportFileCommand = new RelayCommand(ImportFromFileAsync);
-        ImportQrFileCommand = new RelayCommand(ImportQrFromFileAsync);
-        ImportQrClipboardCommand = new RelayCommand(ImportQrFromClipboardAsync);
         ImportQrWebcamCommand = new RelayCommand(ImportQrFromWebcamAsync);
         ImportManualCommand = new RelayCommand(ImportManualAsync);
         RemoveCommand = new RelayCommand(RemoveSelected, CanRenameOrRemove);
         RenameCommand = new RelayCommand(RenameSelectedAsync, CanRenameOrRemove);
         PingCommand = new RelayCommand(PingAllAsync, () => Profiles.Count > 0);
-        PingProxyCommand = new RelayCommand(PingThroughServersAsync, () => Profiles.Count > 0);
-        SpeedTestCommand = new RelayCommand(SpeedTestAsync, () => SelectedProfile is not null);
+        PingProxyCommand = new RelayCommand(PingThroughServersAsync, () => CanProbe && Profiles.Count > 0);
+        SpeedTestCommand = new RelayCommand(SpeedTestAsync, () => CanProbe && SelectedProfile is not null);
         OpenAppsCommand = new RelayCommand(OpenAppRouting);
         DirectDomainsCommand = new RelayCommand(EditDirectDomains);
         ProxyDomainsCommand = new RelayCommand(EditProxyDomains);
@@ -249,7 +257,21 @@ public sealed class MainViewModel : ObservableObject
         L.Format("about.source", SourceUrl) + "\n" +
         L["about.licenses"];
 
-    public ObservableCollection<ProfileConfig> Profiles { get; } = new();
+    private sealed class ProfileCollection : ObservableCollection<ProfileConfig>
+    {
+        public void Replace(IReadOnlyList<ProfileConfig> items)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            foreach (var item in items) Items.Add(item);
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+    }
+
+    private readonly ProfileCollection _profiles = new();
+    public ObservableCollection<ProfileConfig> Profiles => _profiles;
 
     public ProfileConfig? SelectedProfile
     {
@@ -306,8 +328,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ConnectCommand { get; }
     public RelayCommand ImportClipboardCommand { get; }
     public RelayCommand ImportFileCommand { get; }
-    public RelayCommand ImportQrFileCommand { get; }
-    public RelayCommand ImportQrClipboardCommand { get; }
     public RelayCommand ImportQrWebcamCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand RenameCommand { get; }
@@ -392,7 +412,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void ApplySourceFilter()
     {
-        ServersView.Refresh();
+        UpdateVisibleGroups();
         // Keep the selection on a visible server, so what you see is what Connect uses.
         if (SelectedProfile is null || !ServersView.Contains(SelectedProfile))
             SelectedProfile = ServersView.Cast<ProfileConfig>().FirstOrDefault();
@@ -436,10 +456,30 @@ public sealed class MainViewModel : ObservableObject
         {
             _rebuildingSources = false;
         }
-        ServersView.Refresh();
+        UpdateVisibleGroups();
         OnPropertyChanged(nameof(SubscriptionUsage));
         RenameCommand.RaiseCanExecuteChanged();
         RemoveCommand.RaiseCanExecuteChanged();
+    }
+
+    // Predeclare groups so a saved subscription with zero servers still has a visible header.
+    public bool HasVisibleGroups => ServersView.GroupDescriptions[0].GroupNames.Count > 0;
+
+    private void UpdateVisibleGroups()
+    {
+        using (ServersView.DeferRefresh())
+        {
+            var names = ServersView.GroupDescriptions[0].GroupNames;
+            names.Clear();
+            foreach (var group in _groupSources.Values)
+            {
+                if (SelectedSource is { Kind: not ServerSourceKind.All } filter && group.Key != filter.Key)
+                    continue;
+                if (group.Kind != ServerSourceKind.Manual || Profiles.Any(group.Matches))
+                    names.Add(group);
+            }
+        }
+        OnPropertyChanged(nameof(HasVisibleGroups));
     }
 
     private void ShowSubscription(string url)
@@ -447,7 +487,7 @@ public sealed class MainViewModel : ObservableObject
         if (Sources.FirstOrDefault(s => s.Entry?.Url == url) is { } source)
         {
             source.IsExpanded = true;
-            SelectedSource = source;
+            if (SelectedSource?.Kind != ServerSourceKind.All) SelectedSource = source;
         }
     }
 
@@ -495,8 +535,7 @@ public sealed class MainViewModel : ObservableObject
         if (!_dialogs.Confirm(L.Format("subs.removeConfirm", entry.DisplayName, servers.Count), L["subs.removeTitle"]))
             return;
 
-        foreach (var p in servers)
-            Profiles.Remove(p);
+        _profiles.Replace(Profiles.Where(p => p.Subscription != entry.Url).ToList());
         if (SelectedProfile is null || !Profiles.Contains(SelectedProfile))
             SelectedProfile = Profiles.FirstOrDefault();
         SaveProfiles();
@@ -608,8 +647,6 @@ public sealed class MainViewModel : ObservableObject
         var selectedRaw = SelectedProfile?.Raw;
         var activeRaw = Profiles.FirstOrDefault(p => p.IsActive)?.Raw;
 
-        foreach (var stale in Profiles.Where(p => p.Subscription == url).ToList())
-            Profiles.Remove(stale);
 
         foreach (var p in fetched)
         {
@@ -617,8 +654,8 @@ public sealed class MainViewModel : ObservableObject
                 p.InGroup = true;
             if (p.Raw is not null && p.Raw == activeRaw)
                 p.IsActive = true;
-            Profiles.Add(p);
         }
+        _profiles.Replace(Profiles.Where(p => p.Subscription != url).Concat(fetched).ToList());
 
         if (SelectedProfile is null || !Profiles.Contains(SelectedProfile))
             SelectedProfile = Profiles.FirstOrDefault(p => p.Raw is not null && p.Raw == selectedRaw)
@@ -776,6 +813,7 @@ public sealed class MainViewModel : ObservableObject
             var staging = await _updateService.DownloadAndStageAsync(info, progress);
 
             SetUpdateStatus("status.updateApplying");
+            await StopDiagnosticsAsync();
             await _connection.ShutdownAsync(); // stop sing-box so its files aren't locked
             _updateService.ApplyAndRestart(staging);
             App.Quit();
@@ -1064,11 +1102,59 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex) { StatusText = L.Format("status.saveProfilesFail", ex.Message); }
     }
 
+    private void RefreshProbeCommands()
+    {
+        PingProxyCommand.RaiseCanExecuteChanged();
+        SpeedTestCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task<T> RunDiagnosticAsync<T>(Func<CancellationToken, Task<T>> run)
+    {
+        using var cts = new CancellationTokenSource();
+        _diagnosticCts = cts;
+        RefreshProbeCommands();
+        try
+        {
+            var task = run(cts.Token);
+            _diagnosticTask = task;
+            return await task;
+        }
+        finally
+        {
+            _diagnosticCts = null;
+            RefreshProbeCommands();
+        }
+    }
+
+    private async Task StopDiagnosticsAsync()
+    {
+        _diagnosticCts?.Cancel();
+        try { await _diagnosticTask.ConfigureAwait(false); }
+        catch (Exception) { /* Reported at the initiating command. */ }
+    }
+
     private async Task ToggleConnectionAsync()
+    {
+        if (_switchingConnection) return;
+        _switchingConnection = true;
+        RefreshProbeCommands();
+        try
+        {
+            await StopDiagnosticsAsync();
+            if (!_shutDown) await ChangeConnectionAsync();
+        }
+        finally
+        {
+            _switchingConnection = false;
+            RefreshProbeCommands();
+        }
+    }
+
+    private async Task ChangeConnectionAsync()
     {
         if (IsConnected)
         {
-            try { await _connection.DisconnectAsync(); }
+            try { await _connection.DisconnectAsync(); _proxyProbe.EndConnection(); }
             catch (Exception ex) { StatusText = L.Format("status.disconnectError", ex.Message); }
             return;
         }
@@ -1114,7 +1200,7 @@ public sealed class MainViewModel : ObservableObject
                     L["active.auto"])
                 : targets[0].Tag;
             StatusText = L["status.connecting"];
-            var options = new GeneratorOptions { RuleSetDirectory = AppPaths.GeoDir };
+            var options = new GeneratorOptions { RuleSetDirectory = AppPaths.GeoDir, Diagnostics = _proxyProbe.PrepareConnection(targets) };
             string lanDnsLog;
             try
             {
@@ -1133,10 +1219,11 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // Connect was cancelled by a disconnect/shutdown — not an error.
+            _proxyProbe.EndConnection();
         }
         catch (Exception ex)
         {
+            _proxyProbe.EndConnection();
             StatusText = L.Format("status.error", ex.Message);
         }
     }
@@ -1154,8 +1241,6 @@ public sealed class MainViewModel : ObservableObject
     // on success, sorts the text (ImportClassifier) into subscriptions and servers.
     private Task ImportFromClipboardAsync() => SmartImportAsync(_import.FromClipboard(), "status.noLinksClip");
     private Task ImportFromFileAsync() => SmartImportAsync(_import.FromFile(), "status.noLinksFile");
-    private Task ImportQrFromFileAsync() => SmartImportAsync(_import.FromQrFile(), "status.noLinksQr");
-    private Task ImportQrFromClipboardAsync() => SmartImportAsync(_import.FromQrClipboard(), "status.noLinksQr");
     private Task ImportQrFromWebcamAsync() => SmartImportAsync(_import.FromWebcam(), "status.noLinksQr");
 
     private async Task ImportManualAsync()
@@ -1176,8 +1261,6 @@ public sealed class MainViewModel : ObservableObject
             case ImportStatus.ClipboardReadFail: StatusText = L["status.clipReadFail"]; return;
             case ImportStatus.FileReadFail: StatusText = L.Format("status.fileReadFail", outcome.Detail ?? ""); return;
             case ImportStatus.ImageReadFail: StatusText = L.Format("status.imgReadFail", outcome.Detail ?? ""); return;
-            case ImportStatus.ImageClipboardReadFail: StatusText = L["status.imgClipReadFail"]; return;
-            case ImportStatus.NoImage: StatusText = L["status.noImgClip"]; return;
             case ImportStatus.QrError: StatusText = L.Format("status.qrError", outcome.Detail ?? ""); return;
             case ImportStatus.QrNotRecognized: StatusText = L["status.qrNotRecognized"]; return;
             case ImportStatus.Ok: await ImportTextAsync(outcome.Text ?? "", noneFoundKey); return;
@@ -1200,10 +1283,9 @@ public sealed class MainViewModel : ObservableObject
             var result = ProfileImporter.Import(plan.ServerText, Profiles);
             if (result.AnyParsed)
             {
-                foreach (var p in result.New)
-                    Profiles.Add(p);
                 if (result.New.Count > 0)
                 {
+                    _profiles.Replace(Profiles.Concat(result.New).ToList());
                     // Show the newcomers: they're manual servers, not part of the selected subscription.
                     if (SelectedSource is { Kind: ServerSourceKind.Subscription })
                         SelectedSource = Sources.FirstOrDefault(s => s.Kind == ServerSourceKind.Manual) ?? SelectedSource;
@@ -1320,11 +1402,8 @@ public sealed class MainViewModel : ObservableObject
             _ = RestoreConnectedStatusAsync(L["status.pingDone"]);
     }
 
-    /// <summary>Restores the "connected to" label after a transient status, if still connected and unchanged.</summary>
     /// <summary>
-    /// The real check: a request to the auto-switch test URL through each visible server
-    /// (ProxyProbe — a throwaway local sing-box, works while disconnected too). Shows a second
-    /// figure per server and sorts working servers first, fastest on top.
+    /// Test each visible profile and show both successful sample count and latency.
     /// </summary>
     private async Task PingThroughServersAsync()
     {
@@ -1341,10 +1420,37 @@ public sealed class MainViewModel : ObservableObject
         foreach (var p in list)
             p.ProxyLatencyText = "…";
 
-        IReadOnlyList<int?> results;
+        void ShowResult(int i, ProbeResult result)
+        {
+            list[i].ProxyLatencyMs = result.LatencyMs;
+            list[i].ProxyLatencyText = result.LatencyMs is int ms
+                ? $"{L.Format("ping.viaServer", ms)} · {result.Replies}/{result.Attempts}"
+                : result.Failure switch
+                {
+                    ProbeFailure.Engine => L["ping.engine"],
+                    ProbeFailure.PeerInUse => L["ping.peerInUse"],
+                    ProbeFailure.Timeout => $"0/{result.Attempts} · {L["ping.timeout"]}",
+                    ProbeFailure.HttpStatus => $"0/{result.Attempts} · HTTP {result.HttpStatus}",
+                    _ => $"0/{result.Attempts} · {L["ping.viaServerFail"]}",
+                };
+        }
+
+        IReadOnlyList<ProbeResult> results;
         try
         {
-            results = await _proxyProbe.MeasureAsync(list, _routing.Failover.TestUrl);
+            results = await RunDiagnosticAsync(ct =>
+            {
+                var progress = new Progress<(int Index, ProbeResult Result)>(sample =>
+                {
+                    if (!ct.IsCancellationRequested) ShowResult(sample.Index, sample.Result);
+                });
+                return _proxyProbe.MeasureAsync(list, _routing.Failover.TestUrl, ct, progress);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            foreach (var p in list.Where(p => p.ProxyLatencyText == "…")) p.ProxyLatencyText = null;
+            return;
         }
         catch (Exception ex)
         {
@@ -1354,13 +1460,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        for (int i = 0; i < list.Count; i++)
-        {
-            list[i].ProxyLatencyMs = results[i];
-            list[i].ProxyLatencyText = results[i] is int ms
-                ? L.Format("ping.viaServer", ms)
-                : L["ping.viaServerFail"];
-        }
+        for (int i = 0; i < list.Count; i++) ShowResult(i, results[i]);
 
         // Working through the server first (fastest on top), then by the direct ping and name.
         ReplaceProfiles(Profiles
@@ -1369,7 +1469,7 @@ public sealed class MainViewModel : ObservableObject
             .ThenBy(p => p.Tag, StringComparer.OrdinalIgnoreCase)
             .ToList());
         SaveProfiles();
-        var done = L.Format("status.proxyPingDone", results.Count(r => r is not null), list.Count);
+        var done = L.Format("status.proxyPingDone", results.Count(r => r.LatencyMs.HasValue), list.Count);
         StatusText = done;
         if (IsConnected)
             _ = RestoreConnectedStatusAsync(done);
@@ -1377,7 +1477,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// Download speed through the selected server (on demand only — it spends subscription
-    /// traffic): up to 10 MB / 10 s from a neutral endpoint via the same throwaway sing-box as
+    /// traffic): up to 10 MB / 10 s from a neutral endpoint via the same profile listener as
     /// "ping via server". The result stays next to the server as a third figure.
     /// </summary>
     private async Task SpeedTestAsync()
@@ -1396,7 +1496,12 @@ public sealed class MainViewModel : ObservableObject
         double? mbps;
         try
         {
-            mbps = await _proxyProbe.MeasureSpeedAsync(p, SpeedTestUrl, SpeedTestMaxBytes, SpeedTestMaxTime);
+            mbps = await RunDiagnosticAsync(ct => _proxyProbe.MeasureSpeedAsync(p, SpeedTestUrl, SpeedTestMaxBytes, SpeedTestMaxTime, ct));
+        }
+        catch (OperationCanceledException)
+        {
+            p.SpeedText = null;
+            return;
         }
         catch (Exception ex)
         {
@@ -1427,9 +1532,7 @@ public sealed class MainViewModel : ObservableObject
     private void ReplaceProfiles(IEnumerable<ProfileConfig> ordered)
     {
         var sel = SelectedProfile;
-        Profiles.Clear();
-        foreach (var p in ordered)
-            Profiles.Add(p);
+        _profiles.Replace(ordered.ToList());
         SelectedProfile = sel is not null && Profiles.Contains(sel) ? sel : Profiles.FirstOrDefault();
     }
 
@@ -1552,7 +1655,7 @@ public sealed class MainViewModel : ObservableObject
         L.CultureChanged -= OnCultureChanged;
         _connection.StateChanged -= OnEngineStateChanged;
         _connection.LogReceived -= OnEngineLog;
-        return _shutdownTask = _connection.ShutdownAsync();
+        return _shutdownTask = Task.WhenAll(StopDiagnosticsAsync(), _connection.ShutdownAsync());
     }
 
     // Test seams: whether the background timers are running.

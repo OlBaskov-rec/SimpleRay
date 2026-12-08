@@ -247,10 +247,10 @@ public sealed class UpdateService
                 {
                     CopyOver(backup, target, copyFile);
                     // Copy-over alone would leave files and directories added by the new build.
-                    foreach (var file in Directory.GetFiles(target, "*", SearchOption.AllDirectories))
+                    foreach (var file in InstallEntries(target, directories: false))
                         if (!File.Exists(Path.Combine(backup, Path.GetRelativePath(target, file))))
                             File.Delete(file);
-                    foreach (var dir in Directory.GetDirectories(target, "*", SearchOption.AllDirectories)
+                    foreach (var dir in InstallEntries(target, directories: true)
                         .OrderByDescending(d => d.Length))
                         if (!Directory.Exists(Path.Combine(backup, Path.GetRelativePath(target, dir))))
                             Directory.Delete(dir);
@@ -339,12 +339,27 @@ public sealed class UpdateService
         Thread.Sleep(500); // grace period for file handles to release
     }
 
+    // Camera photos belong to the user, including photos created while an update is starting.
+    private static IEnumerable<string> InstallEntries(string root, bool directories)
+    {
+        if (!directories)
+            foreach (var file in Directory.EnumerateFiles(root)) yield return file;
+        foreach (var dir in Directory.EnumerateDirectories(root))
+        {
+            if (Path.GetFileName(dir).Equals("screenshots", StringComparison.OrdinalIgnoreCase)) continue;
+            if (directories) yield return dir;
+            var nested = directories ? Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories)
+                                     : Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories);
+            foreach (var entry in nested) yield return entry;
+        }
+    }
+
     private static void CopyOver(string sourceDir, string targetDir, Action<string, string>? copyFile = null)
     {
         Directory.CreateDirectory(targetDir);
-        foreach (var dir in Directory.EnumerateDirectories(sourceDir, "*", SearchOption.AllDirectories))
+        foreach (var dir in InstallEntries(sourceDir, directories: true))
             Directory.CreateDirectory(Path.Combine(targetDir, Path.GetRelativePath(sourceDir, dir)));
-        foreach (var src in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        foreach (var src in InstallEntries(sourceDir, directories: false))
         {
             var rel = Path.GetRelativePath(sourceDir, src);
             var dst = Path.Combine(targetDir, rel);

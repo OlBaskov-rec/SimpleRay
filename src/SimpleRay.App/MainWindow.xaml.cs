@@ -33,6 +33,12 @@ public partial class MainWindow : Window
         };
     }
 
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        AddButton.ContextMenu.PlacementTarget = AddButton;
+        AddButton.ContextMenu.IsOpen = true;
+    }
+
     private void Language_Click(object sender, RoutedEventArgs e)
     {
         LanguageButton.ContextMenu.PlacementTarget = LanguageButton;

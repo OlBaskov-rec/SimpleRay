@@ -7,12 +7,20 @@ using SimpleRay.Core.Profiles;
 
 namespace SimpleRay.Core.Config;
 
+public sealed class ProbeListeners(IReadOnlyList<int> ports, string username, string password)
+{
+    public IReadOnlyList<int> Ports { get; } = ports;
+    public string Username { get; } = username;
+    public string Password { get; } = password;
+}
+
 public sealed class GeneratorOptions
 {
     /// <summary>Directory holding *.srs rule-set files (geoip-*.srs, geosite-*.srs).</summary>
     public string RuleSetDirectory { get; set; } = "geo";
     public string TunInterfaceName { get; set; } = "simpleray";
     public LanDns? LanDns { get; set; }
+    public ProbeListeners? Diagnostics { get; set; }
     public int Mtu { get; set; } = 9000;
     public string LogLevel { get; set; } = "info";
 
@@ -82,6 +90,18 @@ public static class SingBoxConfigGenerator
             ["outbounds"] = topology.Outbounds,
             ["route"] = BuildRoute(routing, options, directDomains, proxyDomains),
         };
+        if (options.Diagnostics is { } listeners)
+        {
+            if (listeners.Ports.Count != profiles.Count)
+                throw new ArgumentException("One diagnostic listener per connected profile is required.");
+            for (int i = 0; i < profiles.Count; i++)
+            {
+                string tag = $"probe-in-{i + 1}";
+                string target = profiles.Count == 1 ? GeneratorOptions.ProxyTag : $"{GeneratorOptions.ProxyTag}-{i + 1}";
+                root["inbounds"]!.AsArray().Add(ProbeInbound(tag, listeners.Ports[i], listeners.Username, listeners.Password));
+                root["route"]!["rules"]!.AsArray().Insert(i, new JsonObject { ["inbound"] = new JsonArray { tag }, ["outbound"] = target });
+            }
+        }
         // WireGuard servers live in "endpoints" (sing-box 1.11+); only emit when present.
         if (topology.Endpoints.Count > 0)
             root["endpoints"] = topology.Endpoints;
@@ -115,14 +135,7 @@ public static class SingBoxConfigGenerator
         for (int i = 0; i < profiles.Count; i++)
         {
             string inTag = $"probe-in-{i + 1}", outTag = $"probe-{i + 1}";
-            inbounds.Add(new JsonObject
-            {
-                ["type"] = "mixed",
-                ["tag"] = inTag,
-                ["listen"] = "127.0.0.1",
-                ["listen_port"] = ports[i],
-                ["users"] = new JsonArray { new JsonObject { ["username"] = username, ["password"] = password } },
-            });
+            inbounds.Add(ProbeInbound(inTag, ports[i], username, password));
             if (profiles[i].Protocol is ProxyProtocol.WireGuard or ProxyProtocol.AmneziaWG)
                 endpoints.Add(BuildWireGuardEndpoint(profiles[i], outTag));
             else
@@ -148,6 +161,17 @@ public static class SingBoxConfigGenerator
         if (endpoints.Count > 0)
             root["endpoints"] = endpoints;
         return root;
+    }
+
+    private static JsonObject ProbeInbound(string tag, int port, string username, string password)
+    {
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password) || port is < 0 or > 65535)
+            throw new ArgumentException("A diagnostic listener needs a port and credentials.");
+        return new JsonObject
+        {
+            ["type"] = "mixed", ["tag"] = tag, ["listen"] = "127.0.0.1", ["listen_port"] = port,
+            ["users"] = new JsonArray { new JsonObject { ["username"] = username, ["password"] = password } },
+        };
     }
 
     // New DNS server format (sing-box 1.12+); the legacy "address" form is removed in 1.14.

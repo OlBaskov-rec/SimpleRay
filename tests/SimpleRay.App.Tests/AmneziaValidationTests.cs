@@ -30,7 +30,8 @@ public class AmneziaValidationTests
             var logs = new System.Collections.Concurrent.ConcurrentQueue<string>();
             engine.LogReceived += (_, line) => logs.Enqueue(line);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var (ok, output) = await engine.CheckConfigAsync(SingBoxConfigGenerator.GenerateJson(new[] { p, normal }, routing), timeout.Token);
+            var (ok, output) = await engine.CheckConfigAsync(SingBoxConfigGenerator.GenerateJson(new[] { p, normal }, routing,
+                new GeneratorOptions { Diagnostics = new ProbeListeners(new[] { 10809, 10810 }, "u", "p") }), timeout.Token);
             Assert.True(ok, output);
             (ok, output) = await engine.CheckConfigAsync(SingBoxConfigGenerator.GenerateProbeJson(new[] { p, normal }, new[] { 10809, 10810 }, "u", "p"), timeout.Token);
             Assert.True(ok, output);

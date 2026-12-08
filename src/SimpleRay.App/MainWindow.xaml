@@ -341,26 +341,32 @@
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                         <!-- Add: one menu for every source; each one sorts out servers vs subscriptions itself. -->
                         <WrapPanel Margin="0,0,0,6">
-                            <Border Background="#F6F9FA" BorderBrush="#BFCDD4" BorderThickness="1" CornerRadius="6" Margin="0,0,6,0">
-                                <Menu Background="Transparent">
-                                    <MenuItem Header="{loc:Loc import.add}" Padding="10,4" ToolTip="{loc:Loc tip.subscriptionAdd}">
-                                        <MenuItem Header="{loc:Loc import.clipboard}" Command="{Binding ImportClipboardCommand}"
-                                                  ToolTip="{loc:Loc tip.importClipboard}" />
-                                        <MenuItem Header="{loc:Loc import.file}" Command="{Binding ImportFileCommand}"
-                                                  ToolTip="{loc:Loc tip.importFile}" />
-                                        <Separator />
-                                        <MenuItem Header="{loc:Loc import.qrFile}" Command="{Binding ImportQrFileCommand}"
-                                                  ToolTip="{loc:Loc tip.qrFile}" />
-                                        <MenuItem Header="{loc:Loc import.qrClipboard}" Command="{Binding ImportQrClipboardCommand}"
-                                                  ToolTip="{loc:Loc tip.qrClipboard}" />
-                                        <MenuItem Header="{loc:Loc import.qrWebcam}" Command="{Binding ImportQrWebcamCommand}"
-                                                  ToolTip="{loc:Loc tip.qrWebcam}" />
-                                        <Separator />
-                                        <MenuItem Header="{loc:Loc import.manual}" Command="{Binding ImportManualCommand}"
-                                                  ToolTip="{loc:Loc tip.importManual}" />
-                                    </MenuItem>
-                                </Menu>
-                            </Border>
+                            <Button x:Name="AddButton" Click="Add_Click" Padding="12,6" Margin="0,0,0,6"
+                                    ToolTip="{loc:Loc tip.subscriptionAdd}" AutomationProperties.Name="{loc:Loc import.add}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M 0,6 H 12 M 6,0 V 12" Stroke="#15516B" StrokeThickness="1.8"
+                                          VerticalAlignment="Center" Margin="0,0,7,0" />
+                                    <TextBlock Text="{loc:Loc import.add}" />
+                                </StackPanel>
+                                <Button.ContextMenu>
+                                    <ContextMenu Placement="Bottom" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="{loc:Loc import.clipboard}" Command="{Binding ImportClipboardCommand}">
+                                            <MenuItem.Icon><Path Width="15" Height="15" Stretch="Uniform" Stroke="#31586A" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 5,4 H 2 V 19 H 16 V 4 H 13 M 6,2 H 12 V 6 H 6 Z" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{loc:Loc import.file}" Command="{Binding ImportFileCommand}">
+                                            <MenuItem.Icon><Path Width="15" Height="15" Stretch="Uniform" Stroke="#31586A" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 1,5 H 7 L 9,7 H 18 V 17 H 1 Z" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{loc:Loc import.qrWebcam}" Command="{Binding ImportQrWebcamCommand}">
+                                            <MenuItem.Icon><Path Width="15" Height="15" Stretch="Uniform" Stroke="#31586A" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 1,6 H 5 L 7,3 H 12 L 14,6 H 18 V 17 H 1 Z M 13,11 A 3.5,3.5 0 1 1 6,11 A 3.5,3.5 0 1 1 13,11" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{loc:Loc import.manual}" Command="{Binding ImportManualCommand}">
+                                            <MenuItem.Icon><Path Width="15" Height="15" Stretch="Uniform" Stroke="#31586A" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 2,17 L 3,12 L 14,1 L 18,5 L 7,16 Z M 11,4 L 15,8" /></MenuItem.Icon>
+                                        </MenuItem>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,0,0,6">
                             <Button Content="{loc:Loc profile.rename}" Command="{Binding RenameCommand}"
                                     Padding="10,4" Margin="0,0,6,0" ToolTip="{loc:Loc tip.renameAny}" />
                             <Button Content="{loc:Loc profile.remove}" Command="{Binding RemoveCommand}"
@@ -388,7 +394,7 @@
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasItems, ElementName=ServerList}" Value="False">
+                                        <DataTrigger Binding="{Binding HasVisibleGroups}" Value="False">
                                             <Setter Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -400,7 +406,8 @@
                                  SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
                                  GotKeyboardFocus="Servers_GotKeyboardFocus"
                                  HorizontalContentAlignment="Stretch"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Visible">
                             <ListBox.GroupStyle>
                                 <GroupStyle>
                                     <GroupStyle.ContainerStyle>
@@ -421,9 +428,9 @@
                             </ListBox.GroupStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="2,2,8,2"> <!-- right margin: clear of the scrollbar -->
+                                    <StackPanel Margin="2,2,6,2">
                                         <!-- Name; the connected server is highlighted green + bold. -->
-                                        <StackPanel Orientation="Horizontal">
+                                        <DockPanel>
                                             <TextBlock Text="●" FontSize="11" Foreground="#3FB950" VerticalAlignment="Center"
                                                        Margin="0,0,4,0"
                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
@@ -440,8 +447,8 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                        </StackPanel>
-                                        <TextBlock Foreground="Gray" FontSize="11">
+                                        </DockPanel>
+                                        <TextBlock Foreground="Gray" FontSize="11" TextTrimming="CharacterEllipsis">
                                             <Run Text="{Binding Protocol}" />
                                             <Run Text=" · " />
                                             <Run Text="{Binding Server}" />

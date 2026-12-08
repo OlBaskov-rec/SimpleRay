@@ -11,17 +11,18 @@ using SimpleRay.Core.Models;
 
 namespace SimpleRay.App.Services;
 
+public enum ProbeFailure { None, Timeout, Network, HttpStatus, Engine, PeerInUse }
+
+public sealed record ProbeResult(int? LatencyMs, int Replies, int Attempts, ProbeFailure Failure, int? HttpStatus = null);
+
 /// <summary>
-/// "Ping through the server" and speed test: measures how long a real request takes THROUGH each server — the
-/// same check the auto-switch (urltest) uses — without connecting. Starts a throwaway sing-box
-/// with one local SOCKS inbound per server (127.0.0.1, random port, random username/password),
-/// requests the test URL through each inbound in parallel, then kills sing-box and deletes its
-/// config. Nothing system-wide changes: no TUN, no routes, the main connection is untouched.
+/// Tests application traffic via the running profile's authenticated loopback listener.
+/// Disconnected profiles get an isolated temporary engine without a TUN or system routes.
 /// </summary>
 public sealed class ProxyProbe
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(6);
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
     private readonly IProcessLauncher _launcher;
     private readonly string? _coreExe;
@@ -34,78 +35,99 @@ public sealed class ProxyProbe
         _workDir = workDir ?? Path.Combine(AppPaths.RuntimeDir, "probe");
     }
 
-    /// <summary>Latency in ms per profile (same order), or null where the request failed.</summary>
-    public async Task<IReadOnlyList<int?>> MeasureAsync(IReadOnlyList<ProfileConfig> profiles, string testUrl, CancellationToken ct = default)
+    private ProfileConfig[] _activeProfiles = [];
+    private ProbeListeners? _activeListeners;
+
+    internal ProbeListeners PrepareConnection(IReadOnlyList<ProfileConfig> profiles)
     {
-        var results = new int?[profiles.Count];
-        if (profiles.Count == 0)
-            return results;
+        _activeProfiles = profiles.ToArray();
+        return _activeListeners = CreateListeners(profiles.Count);
+    }
 
-        async Task Latency(int i, HttpClient http) =>
-            results[i] = await MeasureLatencyAsync(http, testUrl, ct).ConfigureAwait(false);
+    internal void EndConnection()
+    {
+        _activeProfiles = [];
+        _activeListeners = null;
+    }
 
-        if (await TryRunAsync(profiles, Latency, RequestTimeout, ct).ConfigureAwait(false) || profiles.Count == 1)
-            return results;
+    private static ProbeListeners CreateListeners(int count) => new(FreeLoopbackPorts(count),
+        Convert.ToHexString(RandomNumberGenerator.GetBytes(8)), Convert.ToHexString(RandomNumberGenerator.GetBytes(16)));
 
-        // sing-box refuses to start when any one outbound is invalid; retry one by one so the
-        // other servers still get a result and only the broken one shows a failure.
-        for (int i = 0; i < profiles.Count; i++)
+    internal static string AlternateUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Host.Equals("cp.cloudflare.com", StringComparison.OrdinalIgnoreCase)
+            ? "https://www.gstatic.com/generate_204" : "https://cp.cloudflare.com/generate_204";
+
+    public async Task<IReadOnlyList<ProbeResult>> MeasureAsync(IReadOnlyList<ProfileConfig> profiles, string testUrl,
+        CancellationToken ct = default, IProgress<(int Index, ProbeResult Result)>? progress = null)
+    {
+        var results = new ProbeResult[profiles.Count];
+        var parallel = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = 3 };
+        // One peer identity must never run in competing temporary WireGuard engines.
+        var groups = Enumerable.Range(0, profiles.Count).GroupBy(i => profiles[i].Wg is { } wg
+            ? "wg:" + wg.PrivateKey : "profile:" + i);
+        await Parallel.ForEachAsync(groups, parallel, async (group, token) =>
         {
-            int index = i;
-            await TryRunAsync(new[] { profiles[i] }, (_, http) => Latency(index, http), RequestTimeout, ct)
-                .ConfigureAwait(false);
-        }
+            foreach (int i in group)
+            {
+                var failure = await WithProfileAsync(profiles[i], RequestTimeout,
+                    async http => results[i] = await SampleAsync(http, testUrl, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                if (failure != ProbeFailure.None) results[i] = new(null, 0, 0, failure);
+                progress?.Report((i, results[i]));
+            }
+        }).ConfigureAwait(false);
         return results;
     }
 
-    /// <summary>
-    /// Download speed through one server in Mbit/s: reads <paramref name="url"/> until
-    /// <paramref name="maxBytes"/> or <paramref name="maxTime"/>, whichever comes first, timing
-    /// only the transfer (not the connection setup). Null when it failed or moved too little.
-    /// </summary>
     public async Task<double?> MeasureSpeedAsync(ProfileConfig profile, string url, long maxBytes, TimeSpan maxTime,
         CancellationToken ct = default)
     {
         double? mbps = null;
-        await TryRunAsync(new[] { profile }, async (_, http) => mbps = await DownloadAsync(http, url, maxBytes, maxTime, ct).ConfigureAwait(false),
-            maxTime + RequestTimeout, ct).ConfigureAwait(false);
+        await WithProfileAsync(profile, maxTime + RequestTimeout,
+            async http => mbps = await DownloadAsync(http, url, maxBytes, maxTime, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         return mbps;
     }
 
-    /// <summary>
-    /// One sing-box for all <paramref name="profiles"/>; runs <paramref name="work"/> for each with
-    /// an HttpClient going through that server. False when sing-box didn't come up.
-    /// </summary>
-    private async Task<bool> TryRunAsync(IReadOnlyList<ProfileConfig> profiles, Func<int, HttpClient, Task> work,
-        TimeSpan httpTimeout, CancellationToken ct)
+    private async Task<ProbeFailure> WithProfileAsync(ProfileConfig profile, TimeSpan timeout, Func<HttpClient, Task> work,
+        CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        var active = _activeProfiles;
+        var listeners = _activeListeners;
+        int index = Array.FindIndex(active, p => ReferenceEquals(p, profile) || (p.Raw is { Length: > 0 } && p.Raw == profile.Raw));
+        if (index >= 0 && listeners is not null)
+        {
+            using var handler = CreateHandler(listeners, index);
+            using var liveHttp = new HttpClient(handler, disposeHandler: false) { Timeout = timeout };
+            await work(liveHttp).ConfigureAwait(false);
+            return ProbeFailure.None;
+        }
+        if (profile.Wg is { } wg && active.Any(p => p.Wg is { } peer && peer.PrivateKey == wg.PrivateKey && peer.PeerPublicKey == wg.PeerPublicKey))
+            return ProbeFailure.PeerInUse;
+
         Directory.CreateDirectory(_workDir);
-        var ports = FreeLoopbackPorts(profiles.Count);
-        var user = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
-        var pass = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        // The config holds server credentials: unique name, deleted as soon as we're done.
+        var access = CreateListeners(1);
         var configPath = Path.Combine(_workDir, $"probe-{Guid.NewGuid():N}.json");
         IEngineProcess? process = null;
         try
         {
-            File.WriteAllText(configPath, SingBoxConfigGenerator.GenerateProbeJson(profiles, ports, user, pass));
-            process = _launcher.Create(_coreExe ?? AppPaths.CoreForProfiles(profiles), $"run -c \"{configPath}\" -D \"{_workDir}\"", _workDir);
-            if (!process.Start() || !await WaitForPortAsync(ports[^1], process, ct).ConfigureAwait(false))
-                return false;
-
-            await Task.WhenAll(Enumerable.Range(0, profiles.Count).Select(async i =>
+            var profiles = new[] { profile };
+            try
             {
-                using var handler = new SocketsHttpHandler
-                {
-                    // SOCKS5 with username/password: no 407 challenge round-trip skewing the timing.
-                    Proxy = new WebProxy($"socks5://127.0.0.1:{ports[i]}") { Credentials = new NetworkCredential(user, pass) },
-                    UseProxy = true,
-                    AllowAutoRedirect = false,
-                };
-                using var http = new HttpClient(handler) { Timeout = httpTimeout };
-                await work(i, http).ConfigureAwait(false);
-            })).ConfigureAwait(false);
-            return true;
+                File.WriteAllText(configPath, SingBoxConfigGenerator.GenerateProbeJson(profiles, access.Ports, access.Username, access.Password));
+                process = _launcher.Create(_coreExe ?? AppPaths.CoreForProfiles(profiles), $"run -c \"{configPath}\" -D \"{_workDir}\"", _workDir);
+                if (!process.Start() || !await WaitForPortAsync(access.Ports[0], process, ct).ConfigureAwait(false))
+                    return ProbeFailure.Engine;
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or
+                System.ComponentModel.Win32Exception or NotSupportedException)
+            {
+                return ProbeFailure.Engine;
+            }
+
+            using var handler = CreateHandler(access, 0);
+            using var http = new HttpClient(handler, disposeHandler: false) { Timeout = timeout };
+            await work(http).ConfigureAwait(false);
+            return ProbeFailure.None;
         }
         finally
         {
@@ -115,22 +137,37 @@ public sealed class ProxyProbe
         }
     }
 
-    /// <summary>One request; ms from connect to response headers, or null on failure.</summary>
-    private static async Task<int?> MeasureLatencyAsync(HttpClient http, string testUrl, CancellationToken ct)
+    private static SocketsHttpHandler CreateHandler(ProbeListeners access, int index) => new()
     {
-        try
+        Proxy = new WebProxy($"socks5://127.0.0.1:{access.Ports[index]}") { Credentials = new NetworkCredential(access.Username, access.Password) },
+        UseProxy = true, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.Zero,
+    };
+
+    internal static async Task<ProbeResult> SampleAsync(HttpClient http, string testUrl, CancellationToken ct)
+    {
+        var samples = new List<int>(3);
+        ProbeFailure failure = ProbeFailure.None;
+        int? status = null;
+        foreach (var url in new[] { testUrl, AlternateUrl(testUrl), testUrl })
         {
-            var sw = Stopwatch.StartNew();
-            using var response = await http.GetAsync(testUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            sw.Stop();
-            // generate_204 answers 204; any non-error answer proves the path works.
-            return (int)response.StatusCode is >= 200 and < 400 ? (int)sw.ElapsedMilliseconds : null;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                    samples.Add((int)sw.ElapsedMilliseconds);
+                else
+                {
+                    status = (int)response.StatusCode;
+                    failure = ProbeFailure.HttpStatus;
+                }
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { failure = ProbeFailure.Timeout; }
+            catch (Exception ex) when (ex is HttpRequestException or IOException) { failure = ProbeFailure.Network; }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
-        {
-            if (ct.IsCancellationRequested) throw;
-            return null;
-        }
+        samples.Sort();
+        int? latency = samples.Count switch { 0 => null, 2 => (samples[0] + samples[1]) / 2, _ => samples[samples.Count / 2] };
+        return new(latency, samples.Count, 3, failure, status);
     }
 
     /// <summary>Below this much data a speed figure would be noise.</summary>

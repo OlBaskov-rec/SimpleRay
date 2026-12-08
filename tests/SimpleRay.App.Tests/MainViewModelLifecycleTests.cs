@@ -3,6 +3,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Media;
 using SimpleRay.App.Engine;
 using SimpleRay.App.Infrastructure;
 using SimpleRay.App.Localization;
@@ -180,6 +184,76 @@ public sealed class MainViewModelLifecycleTests : IDisposable
                 loc.SetCulture(original, persist: false);
             }
         });
+    }
+
+    [Fact]
+    public void AllSources_IncludesEmptyGroups_ReservesScrollSpace_AndFilters()
+    {
+        WindowXaml.RunOnSta(() =>
+        {
+            var deps = Deps();
+            var subscriptions = new[] { "https://a.example/feed", "https://b.example/feed" };
+            deps.Subscriptions.Save(subscriptions.Select(url => new SubscriptionEntry { Url = url }));
+            deps.Profiles.Save(Enumerable.Range(1, 50).Select(i => new ProfileConfig
+            {
+                Tag = $"{i:D2} " + new string('A', 180), Server = "node.example", Port = 443, Subscription = subscriptions[0],
+            }).ToList());
+            var vm = new MainViewModel(deps);
+            var window = WindowXaml.Load("MainWindow");
+            try
+            {
+                window.DataContext = vm;
+                Assert.Equal(ServerSourceKind.All, vm.SelectedSource?.Kind);
+                var groups = vm.ServersView.Groups!.Cast<CollectionViewGroup>().ToArray();
+                Assert.Equal(new[] { 50, 0 }, groups.Select(g => g.ItemCount));
+                var source = (ServerSource)groups[0].Name;
+                source.IsExpanded = true;
+                var list = (ListBox)window.FindName("ServerList");
+                // Layout just the real workspace, without attaching the tray icon to a native window.
+                var panel = (Border)window.FindName("WorkspacePanel");
+                ((Grid)panel.Parent).Children.Remove(panel);
+                panel.DataContext = vm;
+                var serversPanel = (DockPanel)((Grid)list.Parent).Parent;
+                serversPanel.Visibility = Visibility.Visible;
+                using var surface = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("Server list layout")
+                { Width = 420, Height = 560, WindowStyle = 0 });
+                surface.RootVisual = panel;
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                panel.Measure(new Size(420, 560));
+                panel.Arrange(new Rect(0, 0, 420, 560));
+                panel.UpdateLayout();
+                var scroll = Descendants(list).OfType<ScrollViewer>().FirstOrDefault();
+                Assert.True(scroll is not null, $"List {list.ActualWidth}×{list.ActualHeight}, panel {panel.ActualWidth}, {list.Visibility}, tree: {string.Join(",", Descendants(list).Select(v => v.GetType().Name).Take(20))}");
+                var bar = Descendants(scroll).OfType<ScrollBar>().Single(x => x.Orientation == Orientation.Vertical);
+                var content = Descendants(scroll).OfType<ScrollContentPresenter>().First();
+                Assert.True(scroll.ScrollableHeight > 0);
+                Assert.True(bar.ActualWidth > 0);
+                Assert.True(content.TranslatePoint(new Point(content.ActualWidth, 0), scroll).X <=
+                    bar.TranslatePoint(new Point(0, 0), scroll).X + 1);
+                var add = (Button)window.FindName("AddButton");
+                Assert.Equal(4, add.ContextMenu.Items.Count);
+                Assert.All(add.ContextMenu.Items.Cast<MenuItem>(), item => Assert.NotNull(item.Icon));
+
+                vm.SelectedSource = (ServerSource)groups[1].Name;
+                Assert.Equal(0, Assert.Single(vm.ServersView.Groups!.Cast<CollectionViewGroup>()).ItemCount);
+                panel.UpdateLayout();
+                Assert.Contains(Descendants(list).OfType<Expander>(), expander =>
+                    expander.DataContext is CollectionViewGroup { ItemCount: 0 });
+                vm.SelectedSource = vm.Sources.First();
+                Assert.Equal(2, vm.ServersView.Groups!.Count);
+            }
+            finally { window.Close(); ShutdownLikeMainWindow(vm); }
+        });
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var nested in Descendants(child)) yield return nested;
+        }
     }
 
     [Fact]

@@ -24,6 +24,29 @@ public class UpdateApplyTests : IDisposable
     }
 
     [Fact]
+    public void Rollback_PreservesCameraPhotosCreatedDuringUpdate()
+    {
+        var (staging, target) = CreateInstall();
+        string album = Directory.CreateDirectory(Path.Combine(target, "screenshots")).FullName;
+        File.WriteAllText(Path.Combine(album, "before.png"), "original");
+        int starts = 0;
+        using var process = new Process();
+        var result = UpdateService.ApplyUpdate(staging, target, "unused.exe", start: (_, _) =>
+        {
+            if (++starts == 1)
+            {
+                Assert.False(Directory.Exists(Path.Combine(target + ".backup", "screenshots")));
+                File.WriteAllText(Path.Combine(album, "during.png"), "captured");
+                throw new IOException("Synthetic startup failure");
+            }
+            return process;
+        }, healthy: (_, _) => true);
+        Assert.Equal(UpdateService.ApplyResult.RolledBack, result);
+        Assert.Equal("captured", File.ReadAllText(Path.Combine(album, "during.png")));
+        Assert.Equal("original", File.ReadAllText(Path.Combine(album, "before.png")));
+    }
+
+    [Fact]
     public void ApplyUpdate_RollsBack_WhenSecondCopyFails()
     {
         var (staging, target) = CreateInstall();
