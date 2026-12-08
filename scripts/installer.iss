@@ -49,6 +49,8 @@ Name: "uk"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
+Source: "..\publish\portable\incy-link-encoder-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\portable\ABOUT.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\portable\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\portable\core\*"; DestDir: "{app}\core"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\publish\portable\geo\*"; DestDir: "{app}\geo"; Flags: ignoreversion recursesubdirs createallsubdirs

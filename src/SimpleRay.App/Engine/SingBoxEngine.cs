@@ -8,6 +8,8 @@ public sealed class EngineOptions
 {
     /// <summary>Full path to sing-box.exe.</summary>
     public required string ExecutablePath { get; init; }
+    /// <summary>Optional per-config engine choice, evaluated under the lifecycle gate on every start.</summary>
+    public Func<string, string>? ExecutableSelector { get; init; }
 
     /// <summary>Working dir where config.json is written and *.srs rule-sets live.</summary>
     public required string WorkingDirectory { get; init; }
@@ -59,6 +61,7 @@ public interface IProcessTerminator
 public sealed class SingBoxEngine : IVpnEngine
 {
     private readonly EngineOptions _options;
+    private string _executablePath;
     private readonly IProcessLauncher _launcher;
     private readonly object _gate = new();
     private IEngineProcess? _process;
@@ -70,6 +73,7 @@ public sealed class SingBoxEngine : IVpnEngine
     public SingBoxEngine(EngineOptions options)
     {
         _options = options;
+        _executablePath = options.ExecutablePath;
         _launcher = options.ProcessLauncher ?? new SystemProcessLauncher();
     }
 
@@ -85,9 +89,10 @@ public sealed class SingBoxEngine : IVpnEngine
         await _lifecycleGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            EnsureFilesExist();
             if (State is EngineState.Running or EngineState.Starting)
                 throw new InvalidOperationException("Engine already running.");
+            _executablePath = _options.ExecutableSelector?.Invoke(configJson) ?? _options.ExecutablePath;
+            EnsureFilesExist();
 
             WriteConfig(configJson);
 
@@ -100,7 +105,7 @@ public sealed class SingBoxEngine : IVpnEngine
             SetState(EngineState.Starting);
 
             var process = _launcher.Create(
-                _options.ExecutablePath,
+                _executablePath,
                 $"run -c \"{ConfigPath}\" -D \"{_options.WorkingDirectory}\"",
                 _options.WorkingDirectory);
             process.OutputReceived += line => LogReceived?.Invoke(this, line);
@@ -162,11 +167,19 @@ public sealed class SingBoxEngine : IVpnEngine
     /// <summary>Runs <c>sing-box check</c>; returns (ok, combined output). No side effects.</summary>
     public async Task<(bool ok, string output)> CheckConfigAsync(string configJson, CancellationToken ct = default)
     {
-        EnsureFilesExist();
-        WriteConfig(configJson);
-        var (exit, output) = await RunOnceAsync(
-            $"check -c \"{ConfigPath}\" -D \"{_options.WorkingDirectory}\"", ct).ConfigureAwait(false);
-        return (exit == 0, output);
+        await _lifecycleGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (State is EngineState.Running or EngineState.Starting or EngineState.Stopping)
+                throw new InvalidOperationException("Cannot check a config while the engine is active.");
+            _executablePath = _options.ExecutableSelector?.Invoke(configJson) ?? _options.ExecutablePath;
+            EnsureFilesExist();
+            WriteConfig(configJson);
+            var (exit, output) = await RunOnceAsync(
+                $"check -c \"{ConfigPath}\" -D \"{_options.WorkingDirectory}\"", ct).ConfigureAwait(false);
+            return (exit == 0, output);
+        }
+        finally { _lifecycleGate.Release(); }
     }
 
     /// <summary>Validates the already-written config; throws with diagnostics if invalid.</summary>
@@ -200,7 +213,7 @@ public sealed class SingBoxEngine : IVpnEngine
     /// <summary>Runs sing-box once to completion, capturing stdout+stderr combined.</summary>
     private async Task<(int exitCode, string output)> RunOnceAsync(string arguments, CancellationToken ct)
     {
-        using var process = _launcher.Create(_options.ExecutablePath, arguments, _options.WorkingDirectory);
+        using var process = _launcher.Create(_executablePath, arguments, _options.WorkingDirectory);
         var sb = new StringBuilder();
         // Output callbacks may fire on different threads — serialize appends.
         process.OutputReceived += data => { lock (sb) sb.AppendLine(data); };
@@ -340,8 +353,8 @@ public sealed class SingBoxEngine : IVpnEngine
 
     private void EnsureFilesExist()
     {
-        if (!File.Exists(_options.ExecutablePath))
-            throw new FileNotFoundException("sing-box executable not found.", _options.ExecutablePath);
+        if (!File.Exists(_executablePath))
+            throw new FileNotFoundException("VPN engine executable not found.", _executablePath);
     }
 
     private void SetState(EngineState state)

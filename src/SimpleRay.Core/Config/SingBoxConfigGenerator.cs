@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using SimpleRay.Core.Dns;
 using SimpleRay.Core.Models;
+using SimpleRay.Core.Profiles;
 
 namespace SimpleRay.Core.Config;
 
@@ -122,7 +123,7 @@ public static class SingBoxConfigGenerator
                 ["listen_port"] = ports[i],
                 ["users"] = new JsonArray { new JsonObject { ["username"] = username, ["password"] = password } },
             });
-            if (profiles[i].Protocol == ProxyProtocol.WireGuard)
+            if (profiles[i].Protocol is ProxyProtocol.WireGuard or ProxyProtocol.AmneziaWG)
                 endpoints.Add(BuildWireGuardEndpoint(profiles[i], outTag));
             else
                 outbounds.Add(BuildProxyOutbound(profiles[i], outTag));
@@ -288,7 +289,7 @@ public static class SingBoxConfigGenerator
         // WireGuard goes to "endpoints"; everything else to "outbounds". Both expose a tag.
         void AddNode(ProfileConfig p, string tag)
         {
-            if (p.Protocol == ProxyProtocol.WireGuard)
+            if (p.Protocol is ProxyProtocol.WireGuard or ProxyProtocol.AmneziaWG)
                 endpoints.Add(BuildWireGuardEndpoint(p, tag));
             else
                 outbounds.Add(BuildProxyOutbound(p, tag));
@@ -322,11 +323,17 @@ public static class SingBoxConfigGenerator
 
         var endpoint = new JsonObject
         {
-            ["type"] = "wireguard",
+            ["type"] = p.Protocol == ProxyProtocol.AmneziaWG ? "awg" : "wireguard",
             ["tag"] = tag,
             ["address"] = new JsonArray(wg.LocalAddresses.Select(a => (JsonNode)a!).ToArray()),
             ["private_key"] = wg.PrivateKey,
         };
+        if (p.Protocol == ProxyProtocol.AmneziaWG)
+        {
+            endpoint["useIntegratedTun"] = false;
+            foreach (var (key, value) in wg.AmneziaOptions)
+                endpoint[key] = AmneziaOptions.Value(key, value);
+        }
         if (wg.Mtu is int mtu) endpoint["mtu"] = mtu;
 
         var peer = new JsonObject
@@ -338,7 +345,7 @@ public static class SingBoxConfigGenerator
                 (wg.AllowedIps.Count > 0 ? wg.AllowedIps : new List<string> { "0.0.0.0/0", "::/0" })
                 .Select(a => (JsonNode)a!).ToArray()),
         };
-        if (!string.IsNullOrEmpty(wg.PreSharedKey)) peer["pre_shared_key"] = wg.PreSharedKey;
+        if (!string.IsNullOrEmpty(wg.PreSharedKey)) peer[p.Protocol == ProxyProtocol.AmneziaWG ? "preshared_key" : "pre_shared_key"] = wg.PreSharedKey;
         if (wg.PersistentKeepalive is int ka) peer["persistent_keepalive_interval"] = ka;
 
         endpoint["peers"] = new JsonArray { peer };

@@ -66,6 +66,14 @@ public static class WireGuardConfParser
             else if (section == "peer") peer[key] = value;
         }
 
+        var amnezia = new Dictionary<string, string>();
+        foreach (var (key, value) in iface)
+            if (AmneziaOptions.JsonName(key) is { } jsonName)
+            {
+                _ = AmneziaOptions.Value(jsonName, value);
+                amnezia[jsonName] = value;
+            }
+
         var privateKey = Get(iface, "PrivateKey");
         var publicKey = Get(peer, "PublicKey");
         var endpoint = Get(peer, "Endpoint");
@@ -78,6 +86,7 @@ public static class WireGuardConfParser
 
         var wg = new WireGuardSettings
         {
+            AmneziaOptions = amnezia,
             PrivateKey = privateKey,
             PeerPublicKey = publicKey,
             PreSharedKey = Get(peer, "PresharedKey"),
@@ -91,10 +100,10 @@ public static class WireGuardConfParser
 
         return new ProfileConfig
         {
-            Protocol = ProxyProtocol.WireGuard,
+            Protocol = amnezia.Count > 0 ? ProxyProtocol.AmneziaWG : ProxyProtocol.WireGuard,
             Server = host,
             Port = port,
-            Tag = !string.IsNullOrWhiteSpace(name) ? name! : $"WireGuard {host}",
+            Tag = !string.IsNullOrWhiteSpace(name) ? name! : $"{(amnezia.Count > 0 ? "AmneziaWG" : "WireGuard")} {host}",
             Wg = wg,
             Raw = text.Trim(),
         };

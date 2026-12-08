@@ -130,6 +130,7 @@ public class SingBoxEngineTests : IDisposable
     {
         private readonly Queue<FakeProcess> _queue = new();
         public List<string> CreatedArgs { get; } = new();
+        public List<string> CreatedFiles { get; } = new();
 
         public FakeLauncher(params FakeProcess[] processes)
         {
@@ -138,6 +139,7 @@ public class SingBoxEngineTests : IDisposable
 
         public IEngineProcess Create(string fileName, string arguments, string workingDirectory)
         {
+            CreatedFiles.Add(fileName);
             CreatedArgs.Add(arguments);
             if (_queue.Count == 0)
                 throw new InvalidOperationException("No fake process queued for: " + arguments);
@@ -175,6 +177,28 @@ public class SingBoxEngineTests : IDisposable
         var p = new FakeProcess { ExitImmediately = true, ImmediateExitCode = code };
         p.OutputOnStart.AddRange(output);
         return p;
+    }
+
+    [Fact]
+    public async Task SelectedEngine_IsUsedForCheckRunAndRestart()
+    {
+        var awg = Path.Combine(_dir, "amnezia-box.exe");
+        File.WriteAllText(awg, "stub");
+        var launcher = new FakeLauncher(ExitsWith(0), Running(), ExitsWith(0), Running(), ExitsWith(0), Running());
+        await using var engine = new SingBoxEngine(new EngineOptions
+        {
+            ExecutablePath = _exe,
+            ExecutableSelector = json => json.Contains("awg", StringComparison.Ordinal) ? awg : _exe,
+            WorkingDirectory = _dir,
+            ProcessLauncher = launcher,
+            StartupProbeDelay = TimeSpan.Zero,
+        });
+        await engine.StartAsync("{\"endpoints\":[{\"type\":\"awg\"}]}");
+        await engine.StopAsync();
+        await engine.StartAsync("{\"endpoints\":[{\"type\":\"awg\"}]}");
+        await engine.StopAsync();
+        await engine.StartAsync("{}");
+        Assert.Equal(new[] { awg, awg, awg, awg, _exe, _exe }, launcher.CreatedFiles);
     }
 
     // --- state machine ----------------------------------------------------

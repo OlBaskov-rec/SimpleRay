@@ -12,7 +12,8 @@ public enum ProxyProtocol
     WireGuard,
     // Appended so existing numeric values stay stable.
     Hysteria2,
-    Socks
+    Socks,
+    AmneziaWG
 }
 
 /// <summary>
@@ -58,7 +59,7 @@ public sealed class ProfileConfig : INotifyPropertyChanged
 
     /// <summary>True for protocols that run over UDP (a TCP ping can't measure them).</summary>
     [JsonIgnore]
-    public bool IsUdpBased => Protocol is ProxyProtocol.WireGuard or ProxyProtocol.Hysteria2;
+    public bool IsUdpBased => Protocol is ProxyProtocol.WireGuard or ProxyProtocol.AmneziaWG or ProxyProtocol.Hysteria2;
 
     /// <summary>WireGuard-specific settings (only when <see cref="Protocol"/> is WireGuard).</summary>
     public WireGuardSettings? Wg { get; set; }
@@ -142,6 +143,9 @@ public sealed class ProfileConfig : INotifyPropertyChanged
 /// </summary>
 public sealed class WireGuardSettings
 {
+    /// <summary>AmneziaWG obfuscation fields; persisted with the encrypted profile.</summary>
+    public Dictionary<string, string> AmneziaOptions { get; set; } = new();
+
     /// <summary>Interface PrivateKey.</summary>
     public string PrivateKey { get; set; } = "";
 

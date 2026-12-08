@@ -212,6 +212,8 @@ public static class LocKeys
     public const string SubUaPrompt = "sub.uaPrompt";
     /// <summary>sub.supportedTitle</summary>
     public const string SubSupportedTitle = "sub.supportedTitle";
+    /// <summary>sub.invalidIncy</summary>
+    public const string SubInvalidIncy = "sub.invalidIncy";
     /// <summary>sub.happEncrypted</summary>
     public const string SubHappEncrypted = "sub.happEncrypted";
     /// <summary>sub.encrypted</summary>

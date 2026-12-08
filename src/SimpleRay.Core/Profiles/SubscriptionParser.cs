@@ -51,6 +51,9 @@ public static class SubscriptionParser
         if (text.Length == 0)
             return new SubscriptionContent(Array.Empty<ProfileConfig>(), meta);
 
+        if (WireGuardConfParser.LooksLikeConf(text))
+            return SplitPlaceholders(ShareLinkParser.ParseMany(text), meta, 0);
+
         // If it isn't already a list of share links / metadata lines / JSON, try base64.
         if (!text.Contains("://") && !text.StartsWith('#') && !XrayJsonParser.LooksLikeJson(text))
         {

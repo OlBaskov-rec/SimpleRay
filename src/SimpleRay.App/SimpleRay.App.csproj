@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\SimpleRay.Core\SimpleRay.Core.csproj" />
@@ -54,7 +54,7 @@
     <AssemblyName>SimpleRay</AssemblyName>
 
     <!-- Product version (source of truth for the in-app updater; compared to GitHub release tag). -->
-    <Version>0.3.12</Version>
+    <Version>0.4.0</Version>
     <Company>OlBaskov-rec</Company>
     <Product>SimpleRay</Product>
     <Copyright>Copyright (C) 2026 OlBaskov-rec</Copyright>

@@ -8,7 +8,9 @@ namespace SimpleRay.Core.Profiles;
 /// </summary>
 public sealed record ImportPlan(IReadOnlyList<string> SubscriptionUrls, string ServerText, bool HappEncrypted)
 {
-    public bool IsEmpty => SubscriptionUrls.Count == 0 && string.IsNullOrWhiteSpace(ServerText) && !HappEncrypted;
+    public IReadOnlyDictionary<string, string> SubscriptionNames { get; init; } = new Dictionary<string, string>();
+    public bool InvalidIncyLink { get; init; }
+    public bool IsEmpty => !InvalidIncyLink && SubscriptionUrls.Count == 0 && string.IsNullOrWhiteSpace(ServerText) && !HappEncrypted;
 }
 
 /// <summary>Sorts imported text into subscriptions vs servers, so one "Add" handles any input.</summary>
@@ -24,6 +26,8 @@ public static class ImportClassifier
         if (XrayJsonParser.LooksLikeJson(trimmed) || WireGuardConfParser.LooksLikeConf(trimmed))
             return new ImportPlan(Array.Empty<string>(), text, false);
 
+        var names = new Dictionary<string, string>();
+        bool invalidIncy = false;
         var urls = new List<string>();
         var serverLines = new List<string>();
         bool encrypted = false;
@@ -38,11 +42,15 @@ public static class ImportClassifier
                 serverLines.Add(line);
                 continue;
             }
-            switch (SubscriptionLink.Normalize(line, out var url))
+            switch (SubscriptionLink.Normalize(line, out var url, out var name))
             {
                 case SubscriptionLinkStatus.Ok:
+                    if (name is not null) names.TryAdd(url, name);
                     if (!urls.Contains(url))
                         urls.Add(url);
+                    break;
+                case SubscriptionLinkStatus.InvalidIncyLink:
+                    invalidIncy = true;
                     break;
                 case SubscriptionLinkStatus.HappEncrypted:
                     encrypted = true;
@@ -52,6 +60,9 @@ public static class ImportClassifier
                     break;
             }
         }
-        return new ImportPlan(urls, string.Join("\n", serverLines), encrypted);
+        return new ImportPlan(urls, string.Join("\n", serverLines), encrypted)
+        {
+            SubscriptionNames = names, InvalidIncyLink = invalidIncy,
+        };
     }
 }

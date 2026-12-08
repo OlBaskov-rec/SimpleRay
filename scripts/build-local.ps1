@@ -40,6 +40,10 @@ if (-not (Test-Path (Join-Path $runtime "core\sing-box.exe"))) {
     & (Join-Path $PSScriptRoot "fetch-deps.ps1")
 }
 
+if (-not (Test-Path (Join-Path $runtime "core\amnezia-box.exe"))) {
+    & (Join-Path $PSScriptRoot "build-amnezia.ps1")
+}
+
 # --- 2. portable package (produces dist\SimpleRay-win-x64.zip + .sha256) ---
 Write-Host "Building portable package ($Configuration)..." -ForegroundColor Cyan
 & (Join-Path $PSScriptRoot "publish-portable.ps1") -Configuration $Configuration

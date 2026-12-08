@@ -28,3 +28,14 @@ license text and corresponding source are available from the upstream project ab
 | [ZXing.Net](https://github.com/micjahn/ZXing.Net) | Apache-2.0 |
 | [Hardcodet.NotifyIcon.Wpf](https://github.com/hardcodet/wpf-notifyicon) | CPOL-1.02 |
 | System.Security.Cryptography.ProtectedData | MIT (.NET Foundation) |
+
+## INCY subscription links
+
+The crypt1 decoder uses the public format and interoperability key from [@incy/link-encoder](https://github.com/INCY-DEV/incy-link-encoder). [MIT license, copyright 2026 INCY LLC](docs/licenses/incy-link-encoder-LICENSE.txt).
+
+## Additional AmneziaWG engine
+
+`core/amnezia-box.exe` is built from [amnezia-vpn/amnezia-box v1.260910.0](https://github.com/amnezia-vpn/amnezia-box/tree/v1.260910.0), commit `16724484cfa00d9b2c14d8280dc055564e2e12ba` (GPL-3.0-or-later).
+It includes amneziawg-go v3.1.20260828; dependencies are pinned by the upstream go.mod/go.sum.
+The unmodified corresponding source, module versions and build instructions are available at that revision and in `scripts/build-amnezia.ps1`.
+The portable archive includes `core/amnezia-box-LICENSE.txt` and `core/amnezia-box-SOURCE.txt`.

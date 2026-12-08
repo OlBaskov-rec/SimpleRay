@@ -35,6 +35,7 @@ public sealed class MainViewModelDependencies
         var engine = new SingBoxEngine(new EngineOptions
         {
             ExecutablePath = AppPaths.CoreExe,
+            ExecutableSelector = AppPaths.CoreForConfiguration,
             WorkingDirectory = AppPaths.RuntimeDir,
             Terminator = new ConsoleCtrlTerminator(),
         });

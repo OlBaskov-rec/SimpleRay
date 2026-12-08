@@ -24,13 +24,13 @@ public sealed class ProxyProbe
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     private readonly IProcessLauncher _launcher;
-    private readonly string _coreExe;
+    private readonly string? _coreExe;
     private readonly string _workDir;
 
     public ProxyProbe(IProcessLauncher? launcher = null, string? coreExe = null, string? workDir = null)
     {
         _launcher = launcher ?? new SystemProcessLauncher();
-        _coreExe = coreExe ?? AppPaths.CoreExe;
+        _coreExe = coreExe;
         _workDir = workDir ?? Path.Combine(AppPaths.RuntimeDir, "probe");
     }
 
@@ -89,7 +89,7 @@ public sealed class ProxyProbe
         try
         {
             File.WriteAllText(configPath, SingBoxConfigGenerator.GenerateProbeJson(profiles, ports, user, pass));
-            process = _launcher.Create(_coreExe, $"run -c \"{configPath}\" -D \"{_workDir}\"", _workDir);
+            process = _launcher.Create(_coreExe ?? AppPaths.CoreForProfiles(profiles), $"run -c \"{configPath}\" -D \"{_workDir}\"", _workDir);
             if (!process.Start() || !await WaitForPortAsync(ports[^1], process, ct).ConfigureAwait(false))
                 return false;
 

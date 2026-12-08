@@ -40,7 +40,7 @@ public sealed class SubscriptionService
     public static string? NormalizeUserAgent(string? value)
     {
         value = value?.Trim();
-        if (string.IsNullOrEmpty(value) || value.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+        if (string.IsNullOrEmpty(value) || value.Any(char.IsControl))
             return null;
         return value.Length > 512 ? value[..512] : value;
     }

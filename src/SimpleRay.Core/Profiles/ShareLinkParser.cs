@@ -40,6 +40,7 @@ public static class ShareLinkParser
         string proto = link[..scheme].ToLowerInvariant();
         return proto switch
         {
+            "vpn" => AmneziaLinkParser.Parse(link),
             "vless" => ParseVless(link),
             "vmess" => ParseVmess(link),
             "trojan" => ParseTrojan(link),

@@ -6,6 +6,7 @@ public enum SubscriptionLinkStatus
     Invalid,
     /// <summary>happ://crypt…/ — the URL is encrypted with Happ's private key; only Happ can open it.</summary>
     HappEncrypted,
+    InvalidIncyLink,
 }
 
 /// <summary>
@@ -23,9 +24,15 @@ public static class SubscriptionLink
     private static readonly string[] PathPrefixes = { "add/", "import/", "install-sub/", "install-config/" };
 
     public static SubscriptionLinkStatus Normalize(string? input, out string url)
+        => Normalize(input, out url, out _);
+
+    internal static SubscriptionLinkStatus Normalize(string? input, out string url, out string? name)
     {
+        name = null;
         url = "";
         var s = (input ?? "").Trim();
+        if (s.StartsWith("incy://crypt", StringComparison.OrdinalIgnoreCase))
+            return IncyLink.TryDecode(s, out url, out name) ? SubscriptionLinkStatus.Ok : SubscriptionLinkStatus.InvalidIncyLink;
         if (s.StartsWith(HappScheme, StringComparison.OrdinalIgnoreCase) &&
             s[HappScheme.Length..].StartsWith("crypt", StringComparison.OrdinalIgnoreCase))
             return SubscriptionLinkStatus.HappEncrypted;

@@ -3,6 +3,20 @@
 Notable changes to SimpleRay, newest first. Each entry is written in English first,
 then in Russian. `scripts/build-local.ps1` copies this file into `build/` and `releases/`.
 
+## 0.4.0 — 2026-12-07
+
+### English
+- Import INCY crypt1 subscriptions locally, confirm the provider and set a per-subscription User-Agent before the first fetch. Refresh reuses the saved URL and User-Agent.
+- Import Amnezia `vpn://` exports and AWG `.conf` files, preserving obfuscation parameters, including `RandomTrailers=on`.
+- Automatically select the additional official amnezia-box engine for AWG connections, mixed groups and probes; preserve the existing reconnect and kill-switch flow.
+- Pin source revision/toolchain, bundle the engine and its notices, and validate configurations against the real binary. Live VPN acceptance remains separate.
+
+### Русский
+- Добавлен импорт подписок INCY crypt1. Перед первым запросом можно проверить домен и указать User-Agent. При обновлении используется сохранённый адрес и заголовок.
+- Импорт экспортов Amnezia `vpn://` и AWG `.conf` с сохранением параметров обфускации, включая `RandomTrailers=on`.
+- Автоматический выбор дополнительного amnezia-box для подключения, смешанных групп и проб через сервер; существующие механизмы переподключения и kill-switch сохранены.
+- Закреплённая сборка движка, включение в portable и проверка конфигов реальным бинарником. Испытание настоящего VPN-подключения выполняется отдельно.
+
 ## 0.3.12 — 2026-11-23
 
 Reliability release: what happens when something goes wrong. Found in a code review and each

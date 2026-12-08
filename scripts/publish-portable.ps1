@@ -34,6 +34,11 @@ if (-not (Test-Path $singBox)) {
     throw "Runtime deps missing ($singBox). Run scripts\fetch-deps.ps1 first."
 }
 
+$amnezia = Join-Path $Runtime "core\amnezia-box.exe"
+if (-not (Test-Path $amnezia)) {
+    throw "AmneziaWG runtime missing. Run scripts\build-amnezia.ps1 first."
+}
+
 # Read <Version> from the csproj.
 [xml]$csproj = Get-Content $AppProj
 $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ }) | Select-Object -First 1
@@ -61,6 +66,7 @@ Get-ChildItem -Recurse $PubDir -Include *.pdb -ErrorAction SilentlyContinue | Re
 # Copy the runtime deps next to the single-file exe (kept out of the bundle on purpose).
 Copy-Item (Join-Path $Runtime "core") (Join-Path $PubDir "core") -Recurse -Force
 Copy-Item (Join-Path $Runtime "geo")  (Join-Path $PubDir "geo")  -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $RepoRoot "docs\licenses\incy-link-encoder-LICENSE.txt") -Destination $PubDir
 # Never ship a stale generated config.
 Remove-Item (Join-Path $PubDir "core\config.json") -Force -ErrorAction SilentlyContinue
 

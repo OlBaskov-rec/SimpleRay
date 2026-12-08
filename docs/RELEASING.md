@@ -33,6 +33,7 @@ This value is the source of truth the updater compares against the release tag.
 ## 2. Fetch deps (once / when pinned versions change)
 ```powershell
 ./scripts/fetch-deps.ps1
+./scripts/build-amnezia.ps1
 ```
 
 ## 3. Build the portable package
@@ -63,13 +64,14 @@ and the in-app updater can write there). Upload it to the release as an extra as
 - **Assets:** upload from `dist/`:
   - the zip (`…win-x64.zip`) — always required;
   - its `…win-x64.zip.sha256` sidecar;
-  - and, once signing is set up, its `…win-x64.zip.sig` signature (see "Update signing").
+  - and its `…win-x64.zip.sig` signature (see "Update signing").
+  Since 0.4.0 the release workflow verifies the ZIP signature against the embedded public key before publishing. A missing or mismatched signing key stops the release.
   The updater ignores a release with the zip but no sidecar at all (fails safe); once a
   signing key is embedded, the `.sig` becomes mandatory. When signing manually, run the
   sign step (above) before uploading and include the `.sig`.
 - **Notes:** the release body is shown to the user in the update prompt.
 
-## Update signing (recommended, one-time setup)
+## Update signing
 
 > Full guide — key generation, manual signing, secure key storage and rotation:
 > [UPDATE-SIGNING.md](UPDATE-SIGNING.md).
@@ -102,7 +104,7 @@ To sign manually (fallback):
 > already uploads both.
 
 ## How the update applies (for reference)
-On user consent the app downloads the zip, **verifies SHA256**, extracts to a
+On user consent the app downloads the zip, **verifies the ECDSA signature**, extracts to a
 staging dir, then launches a temp copy of itself with `--apply-update` that waits
 for the app to exit, copies the new files over the install folder and relaunches.
 The engine is stopped first so `sing-box.exe` isn't locked.

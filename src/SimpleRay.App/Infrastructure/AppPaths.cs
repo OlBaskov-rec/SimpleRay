@@ -1,4 +1,6 @@
 using System.IO;
+using System.Text.Json;
+using SimpleRay.Core.Models;
 
 namespace SimpleRay.App.Infrastructure;
 
@@ -9,6 +11,18 @@ public static class AppPaths
     public static string BaseDir => AppContext.BaseDirectory;
 
     public static string CoreExe => Path.Combine(BaseDir, "core", "sing-box.exe");
+    public static string AmneziaExe => Path.Combine(BaseDir, "core", "amnezia-box.exe");
+
+    public static string CoreForProfiles(IEnumerable<ProfileConfig> profiles) =>
+        profiles.Any(p => p.Protocol == ProxyProtocol.AmneziaWG) ? AmneziaExe : CoreExe;
+
+    public static string CoreForConfiguration(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("endpoints", out var endpoints) &&
+            endpoints.EnumerateArray().Any(e => e.TryGetProperty("type", out var type) && type.GetString() == "awg")
+                ? AmneziaExe : CoreExe;
+    }
 
     /// <summary>Directory containing geoip-*.srs / geosite-*.srs rule-sets.</summary>
     public static string GeoDir => Path.Combine(BaseDir, "geo");

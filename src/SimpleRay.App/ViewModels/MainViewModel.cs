@@ -407,10 +407,10 @@ public sealed class MainViewModel : ObservableObject
     /// Asks for the optional per-subscription User-Agent, for providers that serve servers only
     /// to the client they issued the link for. False when the user cancelled.
     /// </summary>
-    private bool TryPromptUserAgent(string? current, out string? userAgent)
+    private bool TryPromptUserAgent(string? current, out string? userAgent, string? heading = null)
     {
         userAgent = current;
-        var dlg = new TextInputWindow(L["sub.promptTitle"],
+        var dlg = new TextInputWindow(heading ?? L["sub.promptTitle"],
             L.Format("sub.uaPrompt", SubscriptionService.DefaultUserAgent), current ?? "")
         { Owner = Application.Current?.MainWindow };
         dlg.WithHint(L["sub.supportedTitle"], L["tip.subscriptionAdd"]);
@@ -1040,9 +1040,10 @@ public sealed class MainViewModel : ObservableObject
             SaveRouting();
         }
 
-        if (!File.Exists(AppPaths.CoreExe))
+        var coreExe = AppPaths.CoreForProfiles(targets);
+        if (!File.Exists(coreExe))
         {
-            StatusText = L.Format("status.coreNotFound", AppPaths.CoreExe);
+            StatusText = L.Format("status.coreNotFound", coreExe);
             return;
         }
 
@@ -1080,7 +1081,7 @@ public sealed class MainViewModel : ObservableObject
             }
             OnEngineLog(this, lanDnsLog);
             var configJson = SingBoxConfigGenerator.GenerateJson(targets, _routing, options);
-            await _connection.ConnectAsync(configJson, options.TunInterfaceName, AppPaths.CoreExe, _routing.KillSwitch);
+            await _connection.ConnectAsync(configJson, options.TunInterfaceName, coreExe, _routing.KillSwitch);
         }
         catch (OperationCanceledException)
         {
@@ -1170,12 +1171,25 @@ public sealed class MainViewModel : ObservableObject
         foreach (var url in plan.SubscriptionUrls)
         {
             var existing = _subscriptions.FirstOrDefault(s => s.Url == url);
-            await RunSubscriptionUpdateAsync(new[] { (url, existing?.UserAgent) }, quiet: false);
+            var userAgent = existing?.UserAgent;
+            if (existing is null)
+            {
+                var host = new Uri(url).Host;
+                var heading = plan.SubscriptionNames.TryGetValue(url, out var name) ? $"{name} ({host})" : host;
+                if (!TryPromptUserAgent(null, out userAgent, heading))
+                {
+                    parts.Add(L["common.cancel"]);
+                    continue;
+                }
+            }
+            await RunSubscriptionUpdateAsync(new[] { (url, userAgent) }, quiet: false);
             parts.Add(StatusText);
             if (_subscriptions.Any(s => s.Url == url))
                 ShowSubscription(url);
         }
 
+        if (plan.InvalidIncyLink)
+            parts.Add(L["sub.invalidIncy"]);
         if (plan.HappEncrypted)
             parts.Add(L["sub.happEncrypted"]);
 
@@ -1269,7 +1283,7 @@ public sealed class MainViewModel : ObservableObject
         var list = ServersView.Cast<ProfileConfig>().ToList(); // what's on screen
         if (list.Count == 0)
             return;
-        if (!File.Exists(AppPaths.CoreExe))
+        if (!File.Exists(AppPaths.CoreForProfiles(list)))
         {
             StatusText = L["status.proxyPingNoCore"];
             return;
@@ -1323,7 +1337,7 @@ public sealed class MainViewModel : ObservableObject
         var p = SelectedProfile;
         if (p is null)
             return;
-        if (!File.Exists(AppPaths.CoreExe))
+        if (!File.Exists(AppPaths.CoreForProfiles(new[] { p })))
         {
             StatusText = L["status.proxyPingNoCore"];
             return;
